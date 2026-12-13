@@ -796,6 +796,187 @@ svg text {
   }
 }
 
+/* ---------- Expense benchmarks page ---------- */
+
+.expenses-head {
+  max-width: none;
+}
+
+.expenses-head h1,
+.expenses-head .dek {
+  max-width: var(--measure);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3) var(--space-5);
+  margin: var(--space-5) 0 0;
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+.filter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.filter[hidden] {
+  display: none;
+}
+
+.filter label,
+.filter-label {
+  font-family: var(--sans);
+  font-size: var(--step--2);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.filter-select {
+  appearance: none;
+  -webkit-appearance: none;
+  min-height: 2.25rem;
+  max-width: 100%;
+  padding: var(--space-1) 1.75rem var(--space-1) var(--space-2);
+  font-family: var(--sans);
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--ink);
+  background: transparent
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%239c2f1f' stroke-width='1.6'/%3E%3C/svg%3E")
+    no-repeat right 0.55rem center / 0.7rem auto;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.filter-select option {
+  font-weight: 400;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+@media (prefers-color-scheme: dark) {
+  .filter-select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23e07a62' stroke-width='1.6'/%3E%3C/svg%3E");
+  }
+}
+
+.count-line {
+  font-family: var(--sans);
+  font-size: var(--step--1);
+  color: var(--ink-muted);
+  margin: 0 0 var(--space-3);
+}
+
+.count-line .num {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.hidden-note,
+.strip-note {
+  font-family: var(--sans);
+  font-size: var(--step--1);
+  max-width: var(--measure);
+  margin: 0 0 var(--space-4);
+}
+
+.strip-note {
+  color: var(--ink-muted);
+  font-size: var(--step--2);
+  margin: var(--space-2) 0 0;
+}
+
+.hidden-note[hidden],
+.strip-note[hidden] {
+  display: none;
+}
+
+.chart .label-compare {
+  fill: var(--compare);
+  font-weight: 600;
+}
+
+/* Regional small multiples: four strips on one scale. */
+.regions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5) var(--space-6);
+  margin: var(--space-4) 0;
+}
+
+.region {
+  min-width: 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--rule);
+}
+
+.region-title {
+  font-family: var(--sans);
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--ink-muted);
+  margin: 0 0 var(--space-1);
+}
+
+.region.is-selected {
+  border-top: 2px solid var(--accent);
+}
+
+.region.is-selected .region-title {
+  color: var(--accent);
+}
+
+.region .count-line {
+  font-size: var(--step--2);
+  margin-bottom: var(--space-2);
+}
+
+.region .hidden-note {
+  font-size: var(--step--2);
+  color: var(--ink-muted);
+}
+
+.caveats {
+  border-top-width: 1px;
+}
+
+.caveats-list {
+  max-width: var(--measure);
+  margin: var(--space-3) 0 0;
+  padding-left: 1.1em;
+  font-size: var(--step-0);
+}
+
+.caveats-list li {
+  margin-bottom: var(--space-2);
+}
+
+@media (max-width: 47.99rem) {
+  .filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+
+  .filter-select {
+    width: 100%;
+  }
+
+  .regions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+}
+
 /* ---------- Narrow screens ---------- */
 
 @media (max-width: 47.99rem) {

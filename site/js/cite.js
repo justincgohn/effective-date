@@ -1,13 +1,26 @@
 // The "Cite this exhibit" line, source lines and the print button.
 
 import * as format from "./format.js";
-import { typeLabel, write } from "./state.js";
+import { typeLabel, write, writeExpenses } from "./state.js";
 
 export const SITE_URL = "https://justincgohn.github.io/effective-date/";
 export const BYLINE = "Justin C Gohn CRE MAI";
 
 export function line({ date, type, v }) {
   return `Effective Date, Market conditions for ${typeLabel(type)} as of ${format.monthEnd(date)}, data version ${v}. ${BYLINE}. ${SITE_URL}${write({ date, type, v })}`;
+}
+
+// The expense page citation. `scope` names the filters in words, for
+// example "Multifamily, South, underwritten basis, 2023 to 2025".
+export function expensesLine(sel, scope) {
+  return `Effective Date, Operating expense benchmarks: ${scope}, data version ${sel.v}. ${BYLINE}. ${SITE_URL}expenses.html${writeExpenses(sel)}`;
+}
+
+// The source line under every expense figure.
+export function expenseSource(manifest) {
+  const iso = manifest.data_through && manifest.data_through.sec;
+  const date = iso ? ` Data through ${format.longDate(iso)}.` : "";
+  return `Source: U.S. Securities and Exchange Commission, EDGAR Form ABS-EE, Exhibit 102 (CMBS asset data), author's calculations.${date}`;
 }
 
 // Which data_through key dates each source.

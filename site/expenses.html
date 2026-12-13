@@ -13,8 +13,10 @@
   <link rel="preload" href="vendor/fonts/IBMPlexSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/print.css" media="print">
+  <script src="vendor/d3.v7.9.0.min.js" defer></script>
+  <script type="module" src="js/expenses.js"></script>
 </head>
-<body>
+<body class="is-loading">
   <a class="skip-link" href="#main">Skip to content</a>
   <div class="page">
     <header class="masthead">
@@ -34,10 +36,97 @@
     </header>
 
     <main id="main" tabindex="-1">
-      <header class="page-head">
-        <h1>Operating expense benchmarks</h1>
-        <p class="dek">How operating expenses run for securitized properties, by property type, region and size.</p>
+      <header class="page-head expenses-head">
+        <p class="kicker">Operating expense benchmarks</p>
+        <h1 id="headline">Operating expense benchmarks</h1>
+        <p class="dek" id="headline-dek">How operating expenses run for securitized properties, by property type, region and size.</p>
+        <form class="filters controls" id="filters" onsubmit="return false" aria-label="Filters">
+          <div class="filter">
+            <label for="years-select">Years</label>
+            <select id="years-select" class="filter-select"></select>
+          </div>
+          <div class="filter">
+            <label for="type-select">Property type</label>
+            <select id="type-select" class="filter-select"></select>
+          </div>
+          <div class="filter">
+            <label for="region-select">Region</label>
+            <select id="region-select" class="filter-select"></select>
+          </div>
+          <div class="filter" id="state-filter" hidden>
+            <label for="state-select">State</label>
+            <select id="state-select" class="filter-select"></select>
+          </div>
+          <div class="filter" id="size-filter" hidden>
+            <label for="size-select">Size</label>
+            <select id="size-select" class="filter-select"></select>
+          </div>
+          <div class="filter">
+            <span class="filter-label" id="basis-label">Basis</span>
+            <div class="toggle" id="basis-toggle" role="group" aria-labelledby="basis-label">
+              <button type="button" class="toggle-button" data-basis="U" aria-pressed="true">Underwritten</button>
+              <button type="button" class="toggle-button" data-basis="A" aria-pressed="false">Actual</button>
+            </div>
+          </div>
+        </form>
+        <p class="selector-meta" id="selector-meta" hidden></p>
+        <p class="state-note" id="state-note" role="status" hidden></p>
+        <p class="load-status" id="load-status" role="status">Loading the data.</p>
       </header>
+
+      <section class="exhibit" aria-labelledby="ratio-title">
+        <p class="kicker">Expense ratio</p>
+        <h2 class="exhibit-title" id="ratio-title">Expense ratio</h2>
+        <p class="dek" id="ratio-dek"></p>
+        <p class="count-line" id="ratio-count"></p>
+        <p class="hidden-note" id="ratio-hidden" hidden></p>
+        <div class="exhibit-body chart-box" id="ratio-chart"></div>
+        <p class="source-line" id="ratio-source"></p>
+      </section>
+
+      <section class="exhibit" aria-labelledby="unit-title">
+        <p class="kicker" id="unit-kicker">Expenses per unit</p>
+        <h2 class="exhibit-title" id="unit-title">Expenses per unit</h2>
+        <p class="dek" id="unit-dek"></p>
+        <p class="count-line" id="unit-count"></p>
+        <p class="hidden-note" id="unit-hidden" hidden></p>
+        <div class="exhibit-body chart-box" id="unit-chart"></div>
+        <p class="strip-note" id="unit-beyond" hidden></p>
+        <p class="source-line" id="unit-source"></p>
+      </section>
+
+      <section class="exhibit" aria-labelledby="regions-title">
+        <p class="kicker">By region</p>
+        <h2 class="exhibit-title" id="regions-title">Expense ratio by region</h2>
+        <p class="dek" id="regions-dek"></p>
+        <div class="regions" id="regions"></div>
+        <p class="source-line" id="regions-source"></p>
+      </section>
+
+      <!-- Compare a subject (Task 12) mounts here. -->
+      <div id="compare-mount"></div>
+
+      <aside class="exhibit caveats" aria-labelledby="caveats-title">
+        <h2 class="exhibit-title" id="caveats-title">What these figures cover</h2>
+        <ul class="caveats-list">
+          <li>Total operating expenses only. The filings report no line items, so taxes, insurance and utilities cannot be shown on their own.</li>
+          <li>Securitized property skews larger and more stabilized than the market as a whole.</li>
+          <li>Definitions of revenue and expenses vary by servicer and by lender.</li>
+          <li>Capital items, such as reserves, tenant improvements and leasing commissions, are excluded.</li>
+          <li>Underwritten figures are the lender&rsquo;s at securitization, dated to the securitization year. Actual figures are the most recent full 12-month operating statement, dated to the year the statement ends.</li>
+          <li>The expense ratio is operating expenses over total revenue. Ratios under 5% or over 100% are left out as reporting errors.</li>
+        </ul>
+      </aside>
+
+      <section class="exhibit cite-box" aria-labelledby="cite-title">
+        <h2 class="exhibit-title" id="cite-title">Cite this page</h2>
+        <p class="cite-text" id="cite-text"></p>
+        <div class="cite-actions no-print">
+          <button type="button" class="button" id="cite-copy">Copy citation</button>
+          <button type="button" class="button" id="print">Print or save as PDF</button>
+          <span class="cite-status" id="cite-status" role="status"></span>
+        </div>
+      </section>
     </main>
 
     <footer class="site-footer">
