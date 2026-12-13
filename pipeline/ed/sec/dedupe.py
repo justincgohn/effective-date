@@ -55,7 +55,7 @@ def unique_loans(loans: list[dict], props: list[dict]) -> list[UniqueLoan]:
     groups: dict = defaultdict(list)
     for row in loans:
         key = loan_key(row, first.get(_filing_id(row)))
-        groups[key if key is not None else ("unique", _filing_id(row))].append(row)
+        groups[key if key is not None else ("unique", row["trust"], row["asset_number"])].append(row)
 
     out = []
     for rows in groups.values():
@@ -63,7 +63,8 @@ def unique_loans(loans: list[dict], props: list[dict]) -> list[UniqueLoan]:
         earliest = rows[0]
         per_trust: dict = {}
         for row in rows:
-            per_trust.setdefault(row["trust"], row)
+            if per_trust.get(row["trust"], {}).get("original_amount") is None:
+                per_trust[row["trust"]] = row
         amounts = [r["original_amount"] for r in per_trust.values()
                    if r.get("original_amount") is not None]
         unique = dict(earliest)
@@ -109,22 +110,35 @@ def statements(props: list[dict], loans: list[dict] | None = None) -> list[State
 
     chosen = []
     for ident, rows in by_loan.items():
+        low = min(r.get("prop_seq", 1) for r in rows)
         subs = [r for r in rows if r.get("prop_seq", 1) >= 2]
-        if any(_has_financials(r) for r in subs):
-            chosen += [(ident, r, False) for r in subs]
+        with_fin = [r for r in subs if _has_financials(r)]
+        if with_fin:
+            chosen += [(ident, r, False) for r in with_fin]
         else:
             chosen += [(ident, r, bool(subs)) for r in rows
-                       if r.get("prop_seq", 1) == min(x.get("prop_seq", 1) for x in rows)]
+                       if r.get("prop_seq", 1) == low]
 
-    seen: dict = {}
+    # Identical siblings inside one filing get different ordinals, so they
+    # never merge with each other, only with their twins in other filings.
+    ordinals: dict = defaultdict(int)
+    seen: set = set()
     out = []
-    for ident, row, total in sorted(chosen, key=lambda c: (c[1]["filed"], c[1]["trust"])):
+    order = lambda c: (c[1]["filed"], c[1]["trust"], c[1]["asset_number"],
+                       c[1].get("prop_seq", 1))
+    for ident, row, total in sorted(chosen, key=order):
         orig = origination.get(ident) or row.get("origination_date")
-        key = _statement_key(row, orig)
-        if key is not None:
-            if key in seen:
-                continue
-            seen[key] = True
+        base = _statement_key(row, orig)
+        if base is None:
+            key = ("unique", row["trust"], row["asset_number"],
+                   row.get("prop_seq", 1), row.get("fin_end"))
+        else:
+            n = ordinals[(ident, base)]
+            ordinals[(ident, base)] += 1
+            key = base + (n,)
+        if key in seen:
+            continue
+        seen.add(key)
         record = dict(row)
         record["origination_date"] = orig
         record["portfolio_total"] = total

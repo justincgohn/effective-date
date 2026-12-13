@@ -119,3 +119,68 @@ def test_single_property_loan_not_flagged():
     out = dedupe.statements([prop()], [loan()])
     assert len(out) == 1
     assert out[0]["portfolio_total"] is False
+
+
+def test_missing_key_same_trust_two_filings_one_loan():
+    loans = [loan("T1", filed="2026-01-10"), loan("T1", filed="2026-02-10")]
+    props = [prop("T1", filed="2026-01-10", zip=None),
+             prop("T1", filed="2026-02-10", zip=None)]
+    assert len(dedupe.unique_loans(loans, props)) == 1
+
+
+def test_missing_key_same_trust_two_filings_one_statement():
+    loans = [loan("T1", filed="2026-01-10"), loan("T1", filed="2026-02-10")]
+    props = [prop("T1", filed="2026-01-10", year_built=None),
+             prop("T1", filed="2026-02-10", year_built=None)]
+    assert len(dedupe.statements(props, loans)) == 1
+
+
+def test_sub_properties_without_financials_dropped_when_siblings_have_them():
+    props = [prop(seq=1),
+             prop(seq=2, zip="77381", revenue_recent=1.0),
+             prop(seq=3, zip="77382", value_sec=None, noi_sec=None)]
+    out = dedupe.statements(props, [loan()])
+    assert [s["prop_seq"] for s in out] == [2]
+
+
+def test_identical_siblings_in_one_filing_kept_but_merge_across_filings():
+    loans = [loan(filed="2026-01-10"), loan(filed="2026-02-10")]
+    props = []
+    for f in ("2026-01-10", "2026-02-10"):
+        props += [prop(filed=f, seq=2, revenue_recent=1.0),
+                  prop(filed=f, seq=3, revenue_recent=1.0)]
+    assert len(dedupe.statements(props, loans)) == 2
+
+
+def test_note_amount_uses_first_non_null_per_trust():
+    loans = [loan("T1", filed="2026-01-10", amount=None),
+             loan("T1", filed="2026-02-10", amount=7e6)]
+    props = [prop("T1", filed="2026-01-10"), prop("T1", filed="2026-02-10")]
+    assert dedupe.unique_loans(loans, props)[0]["note_amount_sum"] == 7e6
+
+
+def test_all_none_amounts_give_none_sum():
+    out = dedupe.unique_loans([loan(amount=None)], [prop()])
+    assert out[0]["note_amount_sum"] is None
+
+
+def test_loan_key_none_rate():
+    assert dedupe.loan_key(loan(note_rate=None), prop()) is None
+
+
+def test_shuffled_input_same_output():
+    import random
+
+    loans = [loan("T1", filed="2026-01-10"), loan("T2", asset="7", filed="2026-01-10"),
+             loan("T1", filed="2026-02-10")]
+    props = [prop("T1", filed="2026-01-10"), prop("T2", asset="7", filed="2026-01-10"),
+             prop("T1", filed="2026-02-10"),
+             prop("T1", filed="2026-01-10", seq=2, revenue_recent=1.0)]
+    base_l = dedupe.unique_loans(loans, props)
+    base_s = dedupe.statements(props, loans)
+    for seed in range(5):
+        a, b = loans[:], props[:]
+        random.Random(seed).shuffle(a)
+        random.Random(seed).shuffle(b)
+        assert dedupe.unique_loans(a, b) == base_l
+        assert dedupe.statements(b, a) == base_s
