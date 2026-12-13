@@ -46,6 +46,19 @@ input {
   padding-top: 0;
 }
 
+.print-only {
+  display: inline !important;
+  color: var(--accent);
+}
+
+.is-loading .exhibit {
+  visibility: visible;
+}
+
+.figures {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 .masthead-inner {
   grid-template-columns: minmax(0, 1fr);
 }

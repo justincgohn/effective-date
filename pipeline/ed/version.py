@@ -88,7 +88,23 @@ def write(version: str, payloads: dict[str, dict], site_dir: Path) -> Path:
         text = json.dumps(out[stem], separators=(",", ":"), ensure_ascii=False)
         (tmp / f"{stem}.json").write_text(text + "\n", encoding="utf-8")
     os.replace(tmp, folder)
+    write_pointer(site_dir)
     return folder
+
+
+def write_pointer(site_dir: Path) -> Path:
+    """Rewrite site/data/latest.json, the one file a refresh edits in place.
+
+    Frozen manifests cannot name versions written after them, so the site
+    reads this file to find the newest version and the full list.
+    """
+    versions = existing(site_dir)
+    path = Path(site_dir) / "data" / "latest.json"
+    payload = {"version": versions[0] if versions else None, "versions": versions}
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(payload, separators=(",", ":")) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+    return path
 
 
 def _load(folder: Path, stem: str) -> dict:

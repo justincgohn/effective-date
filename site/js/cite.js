@@ -1,0 +1,58 @@
+// The "Cite this exhibit" line, source lines and the print button.
+
+import * as format from "./format.js";
+import { typeLabel, write } from "./state.js";
+
+export const SITE_URL = "https://justincgohn.github.io/effective-date/";
+export const BYLINE = "Justin C Gohn CRE MAI";
+
+export function line({ date, type, v }) {
+  return `Effective Date, Market conditions for ${typeLabel(type)} as of ${format.monthEnd(date)}, data version ${v}. ${BYLINE}. ${SITE_URL}${write({ date, type, v })}`;
+}
+
+// Which data_through key dates each source.
+const THROUGH_KEY = { effr: "target" };
+
+// "Source: <publisher>, <series>. Data through <Month D, YYYY>." for each key.
+export function sourceLines(manifest, keys) {
+  const sources = manifest.sources || {};
+  const through = manifest.data_through || {};
+  return keys
+    .filter((k) => sources[k])
+    .map((k) => {
+      const s = sources[k];
+      const iso = through[THROUGH_KEY[k] || k];
+      const date = iso ? ` Data through ${format.longDate(iso)}.` : "";
+      return `Source: ${s.publisher}, ${s.series}.${date}`;
+    });
+}
+
+// Fill a .source-line element, one source per line.
+export function fillSourceLine(el, manifest, keys) {
+  el.replaceChildren(...sourceLines(manifest, keys).map((text) => {
+    const span = document.createElement("span");
+    span.className = "source-entry";
+    span.textContent = text;
+    return span;
+  }));
+}
+
+// Wire the copy and print buttons once.
+export function mount({ textEl, copyButton, printButton, statusEl }) {
+  copyButton.addEventListener("click", async () => {
+    const text = textEl.textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      statusEl.textContent = "Copied.";
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(textEl);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      statusEl.textContent = "Selected. Press Command C or Control C to copy.";
+    }
+    setTimeout(() => { statusEl.textContent = ""; }, 4000);
+  });
+  printButton.addEventListener("click", () => window.print());
+}

@@ -13,8 +13,10 @@
   <link rel="preload" href="vendor/fonts/IBMPlexSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/print.css" media="print">
+  <script src="vendor/d3.v7.9.0.min.js" defer></script>
+  <script type="module" src="js/conditions.js"></script>
 </head>
-<body>
+<body class="is-loading">
   <a class="skip-link" href="#main">Skip to content</a>
   <div class="page">
     <header class="masthead">
@@ -34,10 +36,108 @@
     </header>
 
     <main id="main" tabindex="-1">
-      <header class="page-head">
-        <h1>Market conditions</h1>
-        <p class="dek">Rates, securitized loan terms, bank lending conditions, distress and construction cost on a chosen effective date.</p>
+      <header class="page-head conditions-head">
+        <h1 class="visually-hidden">Market conditions</h1>
+        <form class="sentence" id="selector" onsubmit="return false">
+          <p class="sentence-text">
+            Market conditions for
+            <label class="visually-hidden" for="type-select">Property type</label>
+            <select id="type-select" class="sentence-select"><option>All</option></select><span class="print-only" id="type-print"></span>
+            as of
+            <label class="visually-hidden" for="date-select">Effective date</label>
+            <select id="date-select" class="sentence-select"><option>Latest month</option></select><span class="print-only" id="date-print"></span>.
+          </p>
+        </form>
+        <p class="selector-meta" id="selector-meta" hidden></p>
+        <p class="state-note" id="state-note" role="status" hidden></p>
+        <p class="load-status" id="load-status" role="status">Loading the data.</p>
       </header>
+
+      <section class="exhibit summary-exhibit" aria-labelledby="summary-title">
+        <h2 class="exhibit-title" id="summary-title">Summary</h2>
+        <div class="summary" id="summary" aria-live="polite"></div>
+        <p class="source-line" id="summary-source"></p>
+      </section>
+
+      <section class="exhibit" aria-labelledby="rates-title">
+        <p class="kicker">Rates</p>
+        <h2 class="exhibit-title" id="rates-title">Rates on the effective date</h2>
+        <p class="dek" id="rates-dek"></p>
+        <div class="exhibit-body chart-box" id="rates-chart"></div>
+        <table class="data-table" id="rates-table">
+          <caption class="visually-hidden">Rates on the effective date and their change from a year earlier</caption>
+          <thead><tr><th scope="col">Rate</th><th scope="col" class="num" id="rates-col-date">Value</th><th scope="col" class="num">Change from a year earlier</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="source-line" id="rates-source"></p>
+      </section>
+
+      <section class="exhibit" aria-labelledby="loans-title">
+        <p class="kicker">Loan terms</p>
+        <h2 class="exhibit-title" id="loans-title">Loan terms</h2>
+        <p class="dek" id="loans-dek"></p>
+        <p class="loans-count" id="loans-count"></p>
+        <p class="loans-thin" id="loans-thin" hidden></p>
+        <dl class="figures" id="loans-figures"></dl>
+        <div class="multiples-head">
+          <h3 class="multiples-title" id="multiples-title">By property type</h3>
+          <div class="toggle no-print" id="metric-toggle" role="group" aria-label="Metric">
+            <button type="button" class="toggle-button" data-metric="rate_w" aria-pressed="true">Note rate</button>
+            <button type="button" class="toggle-button" data-metric="spread_w_bp" aria-pressed="false">Spread</button>
+          </div>
+        </div>
+        <div class="exhibit-body chart-box" id="loan-multiples"></div>
+        <p class="source-line" id="loans-source"></p>
+      </section>
+
+      <section class="exhibit" aria-labelledby="lending-title">
+        <p class="kicker">Lending conditions</p>
+        <h2 class="exhibit-title" id="lending-title">Bank lending standards</h2>
+        <p class="dek" id="lending-dek"></p>
+        <div class="exhibit-body chart-box" id="lending-chart"></div>
+        <table class="data-table" id="lending-table">
+          <caption class="visually-hidden">Senior Loan Officer survey, net percent of banks, by loan category</caption>
+          <thead><tr><th scope="col">Loan category</th><th scope="col" class="num">Tightening standards</th><th scope="col" class="num">Stronger demand</th><th scope="col" class="num">Run</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="source-line" id="lending-source"></p>
+      </section>
+
+      <section class="exhibit" aria-labelledby="distress-title">
+        <p class="kicker">Distress</p>
+        <h2 class="exhibit-title" id="distress-title">Delinquency and charge-offs</h2>
+        <p class="dek" id="distress-dek"></p>
+        <div class="exhibit-body chart-box" id="distress-chart"></div>
+        <table class="data-table" id="distress-table">
+          <caption class="visually-hidden">Delinquency and charge-off rates on bank commercial real estate loans</caption>
+          <thead><tr><th scope="col">Measure</th><th scope="col" class="num">Quarter</th><th scope="col" class="num">Rate</th><th scope="col" class="num">Change from a year earlier</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="source-line" id="distress-source"></p>
+      </section>
+
+      <section class="exhibit" aria-labelledby="construction-title">
+        <p class="kicker">Construction cost</p>
+        <h2 class="exhibit-title" id="construction-title">Construction cost</h2>
+        <p class="dek" id="construction-dek"></p>
+        <div class="exhibit-body chart-box" id="construction-chart"></div>
+        <table class="data-table" id="construction-table">
+          <caption class="visually-hidden">Producer price indexes for construction and their 12-month change</caption>
+          <thead><tr><th scope="col">Index</th><th scope="col" class="num">Month</th><th scope="col" class="num">Level</th><th scope="col" class="num">12-month change</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <p class="source-line" id="construction-source"></p>
+      </section>
+
+      <section class="exhibit cite-box" aria-labelledby="cite-title">
+        <h2 class="exhibit-title" id="cite-title">Cite this page</h2>
+        <p class="cite-text" id="cite-text"></p>
+        <div class="cite-actions no-print">
+          <button type="button" class="button" id="cite-copy">Copy citation</button>
+          <button type="button" class="button" id="print">Print or save as PDF</button>
+          <span class="cite-status" id="cite-status" role="status"></span>
+        </div>
+      </section>
     </main>
 
     <footer class="site-footer">

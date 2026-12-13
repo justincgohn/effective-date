@@ -51,6 +51,13 @@ export function monthEnd(month) {
   return LONG_DATE.format(new Date(Date.UTC(year, monthNumber, 0)));
 }
 
+// An ISO date written out: longDate("2026-11-28") is "November 28, 2026".
+export function longDate(iso) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) throw new RangeError(`Expected YYYY-MM-DD, got ${iso}`);
+  return LONG_DATE.format(new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))));
+}
+
 // An integer with its English ordinal suffix: ordinal(34) is "34th".
 export function ordinal(n) {
   const lastTwo = Math.abs(n) % 100;

@@ -94,3 +94,11 @@ def test_write_rejects_identifier_keys_in_any_case(tmp_path):
 def test_last_date_skips_trailing_no_value_days():
     assert version.last_date({"dates": ["a", "b", "c"], "values": [1.0, None, None]}) == "a"
     assert version.last_date({"dates": [], "values": []}) is None
+
+
+def test_write_updates_latest_pointer(tmp_path):
+    version.write("2026-11", _payloads(), tmp_path)
+    version.write("2026-12", _payloads(), tmp_path)
+    version.write("2026-10", _payloads(), tmp_path)
+    pointer = json.loads((tmp_path / "data" / "latest.json").read_text())
+    assert pointer == {"version": "2026-12", "versions": ["2026-12", "2026-11", "2026-10"]}
