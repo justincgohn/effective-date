@@ -8,7 +8,7 @@ Source keys below are the `source` value in the published series files and the k
 
 ## Series
 
-First dates come from the live files checked on 2026-12-12. The site starts every daily and quarterly series at 2016-01-01, so the first date shown is the publisher's, not the site's.
+First dates come from the live files checked on 2026-12-12. The pipeline requests every daily and quarterly series from 2016-01-01, so the first date shown is the publisher's, not the site's. 2016-01-01 was a holiday, so the first daily value on the site is 2016-01-04.
 
 ### Federal Reserve Board, H.15 (source key `h15`)
 
@@ -38,7 +38,7 @@ Citation text: `Source: Board of Governors of the Federal Reserve System, H.15 S
 | target range | `target` | same endpoint | `targetRateFrom`, `targetRateTo` | change events | 2008-12-16 |
 | `sofr` | `sofr` | `https://markets.newyorkfed.org/api/rates/secured/sofr/search.json?startDate=<start>&endDate=<end>` | `percentRate` | daily | 2018-04-02 |
 
-The site pulls EFFR from 2016-01-01 and the target range from 2008-12-16. Before 2008-12-16 the target was a single rate, not a range, so the site does not use it. SOFR does not exist before 2018-04-02. The site shows `Not published` for earlier dates.
+The site pulls EFFR from 2016-01-01 (first value 2016-01-04) and the target range from 2008-12-16. Before 2008-12-16 the target was a single rate, not a range, so the site does not use it. SOFR does not exist before 2018-04-02. The site shows `Not published` for earlier dates.
 
 Reuse terms: reuse with attribution. https://www.newyorkfed.org/privacy/termsofuse
 
