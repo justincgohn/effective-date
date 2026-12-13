@@ -170,7 +170,7 @@ def test_implied_within_rounding_of_notes_kept():
     assert out["ltv_basis"] == "implied"
 
 
-def test_implied_exactly_at_floor_kept():
+def test_implied_just_above_floor_kept():
     out = loans.enrich(loan(note_rate=5.0, note_amount_sum=10_000_000.0 / 0.98 - 1), CURVE)
     assert out["ltv_basis"] == "implied"
 

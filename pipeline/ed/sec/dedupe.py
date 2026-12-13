@@ -5,8 +5,9 @@ repeats it in each filing. Rows come from the store, so each carries `trust`
 (CIK) and `filed` (ISO date). Nothing here drops excluded rows; the caller
 filters on `excluded` first.
 
-Loans join on any of three keys (see `groups`). A key with a field missing
-is not used; a row with no usable key stays its own loan. A statement key
+Loans join on any of three keys (see `groups`). `loan_key` and `ncf_key`
+are not used when a field is missing; `asset_key` needs only the asset
+number, so rows with no rate still join within one trust; a row with no usable key stays its own loan. A statement key
 with a field missing is never collapsed.
 """
 
