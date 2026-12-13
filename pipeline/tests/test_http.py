@@ -17,6 +17,7 @@ class _State:
         self.user_agents = []
         self.arrivals = []
         self.flaky_failures_left = 0
+        self.posts = []
 
 
 def _make_server(state):
@@ -34,6 +35,18 @@ def _make_server(state):
                 self.end_headers()
                 return
             body = b"hello filing"
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_POST(self):
+            state.user_agents.append(self.headers.get("User-Agent"))
+            length = int(self.headers.get("Content-Length", 0))
+            state.posts.append(
+                (self.headers.get("Content-Type"), self.rfile.read(length))
+            )
+            body = b"posted"
             self.send_response(200)
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
@@ -125,3 +138,14 @@ def test_corrupt_cache_refetches(server_state):
         before = len(server_state.user_agents)
         assert http.fetch(url, cache_key="sample/corrupt.txt") == b"hello filing"
         assert len(server_state.user_agents) == before + 1
+
+
+def test_post_sends_body_and_headers(server_state):
+    body = http.fetch(
+        server_state.base + "/post",
+        data=b'{"a": 1}',
+        headers={"Content-Type": "application/json"},
+    )
+    assert body == b"posted"
+    assert server_state.posts == [("application/json", b'{"a": 1}')]
+    assert server_state.user_agents == [UA]

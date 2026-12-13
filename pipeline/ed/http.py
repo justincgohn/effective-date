@@ -63,15 +63,25 @@ def fetch(
     cache_key: str | None = None,
     max_age_days: float | None = None,
     min_interval: float = 0.2,
+    data: bytes | None = None,
+    headers: dict[str, str] | None = None,
 ) -> bytes:
-    """Return the body at `url`, using the cache when a fresh copy exists."""
+    """Return the body at `url`, using the cache when a fresh copy exists.
+
+    Passing `data` makes the request a POST. `headers` are added to the
+    request; the User-Agent from config always wins.
+    """
     if cache_key is not None:
         cached = _read_cache(cache_key, max_age_days)
         if cached is not None:
             return cached
 
     host = urllib.parse.urlsplit(url).netloc
-    request = urllib.request.Request(url, headers={"User-Agent": config.USER_AGENT})
+    request = urllib.request.Request(
+        url,
+        data=data,
+        headers={**(headers or {}), "User-Agent": config.USER_AGENT},
+    )
 
     attempt = 0
     while True:
