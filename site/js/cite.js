@@ -17,10 +17,17 @@ export function expensesLine(sel, scope) {
 }
 
 // The source line under every expense figure.
+// It uses the manifest's SEC publisher and series, so it reads the same as
+// the SEC line on the market conditions page.
+const SEC_FALLBACK = {
+  publisher: "U.S. Securities and Exchange Commission",
+  series: "EDGAR Form ABS-EE, Exhibit 102 (CMBS asset data)",
+};
 export function expenseSource(manifest) {
+  const sec = (manifest.sources && manifest.sources.sec) || SEC_FALLBACK;
   const iso = manifest.data_through && manifest.data_through.sec;
   const date = iso ? ` Data through ${format.longDate(iso)}.` : "";
-  return `Source: U.S. Securities and Exchange Commission, EDGAR Form ABS-EE, Exhibit 102 (CMBS asset data), author's calculations.${date}`;
+  return `Source: ${sec.publisher}, ${sec.series}, author's calculations.${date}`;
 }
 
 // Which data_through key dates each source.

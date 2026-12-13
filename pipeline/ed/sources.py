@@ -51,9 +51,9 @@ SOURCES = {
     },
     "sec": {
         "publisher": "U.S. Securities and Exchange Commission",
-        "series": "EDGAR Form ABS-EE Exhibit 102 filings, commercial mortgage-backed securities",
+        "series": "EDGAR Form ABS-EE, Exhibit 102 (CMBS asset data)",
         "url": "https://www.sec.gov/edgar/search/",
-        "citation": ("Source: U.S. Securities and Exchange Commission, EDGAR Form ABS-EE Exhibit 102 "
-                     "filings, commercial mortgage-backed securities. Data through <Month D, YYYY>."),
+        "citation": ("Source: U.S. Securities and Exchange Commission, EDGAR Form ABS-EE, Exhibit 102 "
+                     "(CMBS asset data). Data through <Month D, YYYY>."),
     },
 }

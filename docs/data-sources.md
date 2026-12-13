@@ -109,4 +109,4 @@ Citation text: `Source: U.S. Bureau of Labor Statistics, Producer Price Index (<
 
 Form ABS-EE, Exhibit 102 filings for commercial mortgage securitizations. Added in Task 4. Public. Access policy: https://www.sec.gov/os/accessing-edgar-data (declared User-Agent, under 10 requests per second; the pipeline uses 5).
 
-Citation text: `Source: U.S. Securities and Exchange Commission, EDGAR Form ABS-EE Exhibit 102 filings, commercial mortgage-backed securities. Data through <Month D, YYYY>.`
+Citation text: `Source: U.S. Securities and Exchange Commission, EDGAR Form ABS-EE, Exhibit 102 (CMBS asset data). Data through <Month D, YYYY>.` The expense page adds ", author's calculations" after the series, in the same words.

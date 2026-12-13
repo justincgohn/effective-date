@@ -86,3 +86,10 @@ test("the manifest read here is the current version's", () => {
   assert.equal(manifest.version, version);
   assert.ok(manifest.versions.includes(version));
 });
+
+test("the SEC line reads the same on both pages", () => {
+  const market = cite.sourceLines(manifest, ["sec"])[0];
+  const expense = cite.expenseSource(manifest);
+  assert.equal(expense.replace(", author's calculations.", "."), market);
+  assert.equal(cite.expenseSource({}), "Source: U.S. Securities and Exchange Commission, EDGAR Form ABS-EE, Exhibit 102 (CMBS asset data), author's calculations.");
+});
