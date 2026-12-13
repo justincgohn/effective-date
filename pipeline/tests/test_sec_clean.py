@@ -26,7 +26,7 @@ def prop(**kw):
         "revenue_recent": 1_250_000.0, "opex_recent": 610_000.0,
         "noi_recent": 640_000.0, "fin_start": "2025-01-01",
         "fin_end": "2025-12-31", "defeased_code": "N", "status_code": "6",
-        "loan_liquidated": False,
+        "loan_liquidation_code": None,
     }
     row.update(kw)
     return row
@@ -63,11 +63,16 @@ def test_invalid_type_dropped():
 def test_defeased_excluded():
     assert clean.clean_property(prop(defeased_code="F"))["excluded"] is True
     assert clean.clean_property(prop(status_code="3"))["excluded"] is True
-    assert clean.clean_property(prop(loan_liquidated=True))["excluded"] is True
+    assert clean.clean_property(prop(loan_liquidation_code="5"))["excluded"] is True
     assert clean.clean_property(prop())["excluded"] is False
     assert clean.clean_loan(loan(defeased_code="F"))["excluded"] is True
     assert clean.clean_loan(loan(liquidation_code="5"))["excluded"] is True
     assert clean.clean_loan(loan())["excluded"] is False
+
+
+def test_partial_liquidation_code_does_not_exclude():
+    assert clean.clean_property(prop(loan_liquidation_code="1"))["excluded"] is False
+    assert clean.clean_loan(loan(liquidation_code="1"))["excluded"] is False
 
 
 def test_unallocated_subproperty_gets_no_loan_figures():

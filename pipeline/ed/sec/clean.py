@@ -20,6 +20,11 @@ _LOAN_LEVEL_FIGURES = (
 )
 
 
+def is_terminated(liquidation_code: str | None) -> bool:
+    """True when a liquidation or prepayment code means the loan is gone."""
+    return liquidation_code is not None and liquidation_code != PARTIAL_LIQUIDATION
+
+
 def _positive(value):
     return value if value is not None and value > 0 else None
 
@@ -43,10 +48,8 @@ def clean_loan(row: dict) -> dict | None:
     if rate is not None and rate < 0.25:
         rate = round(rate * 100, 6)
     row["note_rate"] = rate
-    liquidation = row.get("liquidation_code")
-    row["excluded"] = (
-        row.get("defeased_code") in DEFEASED_CODES
-        or (liquidation is not None and liquidation != PARTIAL_LIQUIDATION)
+    row["excluded"] = row.get("defeased_code") in DEFEASED_CODES or is_terminated(
+        row.get("liquidation_code")
     )
     return row
 
@@ -66,6 +69,6 @@ def clean_property(row: dict) -> dict | None:
     row["excluded"] = bool(
         row.get("defeased_code") in DEFEASED_CODES
         or row.get("status_code") == DEFEASED_PROPERTY_STATUS
-        or row.get("loan_liquidated")
+        or is_terminated(row.get("loan_liquidation_code"))
     )
     return row

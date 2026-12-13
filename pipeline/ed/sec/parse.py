@@ -144,7 +144,7 @@ def _loan_row(fields: dict, prop_fields: dict) -> LoanRow:
 
 
 def _property_row(
-    asset_number: str, prop_seq: int, fields: dict, liquidated: bool
+    asset_number: str, prop_seq: int, fields: dict, loan_liquidation_code: str | None
 ) -> PropertyRow:
     row: PropertyRow = {"asset_number": asset_number, "prop_seq": prop_seq}
     for key, name in _PROP_TEXT.items():
@@ -158,7 +158,7 @@ def _property_row(
     for key, names in _PROP_INT_FALLBACK.items():
         row[key] = next((_int(fields.get(n)) for n in names if _int(fields.get(n))), None)
     row["year_built"] = _int(fields.get("yearBuiltNumber"))
-    row["loan_liquidated"] = liquidated
+    row["loan_liquidation_code"] = loan_liquidation_code
     return row
 
 
@@ -166,12 +166,14 @@ def parse_ex102(xml: bytes) -> tuple[list[LoanRow], list[PropertyRow]]:
     """Parse one Exhibit 102 file into (loan rows, property rows)."""
     loans: list[LoanRow] = []
     props: list[PropertyRow] = []
-    seq: dict[str, int] = {}
-    liquidated: dict[str, bool] = {}
-    open_loan: str | None = None
+    last_seq: dict[str, int] = {}  # highest prop_seq used per loan
+    codes: dict[str, str | None] = {}  # raw liquidation code per loan
+    root = None
 
-    for _, element in ET.iterparse(io.BytesIO(xml), events=("end",)):
-        if element.tag.rpartition("}")[2] != "assets":
+    for event, element in ET.iterparse(io.BytesIO(xml), events=("start", "end")):
+        if root is None:
+            root = element
+        if event != "end" or element.tag.rpartition("}")[2] != "assets":
             continue
         fields = {}
         prop_fields: dict = {}
@@ -182,29 +184,34 @@ def parse_ex102(xml: bytes) -> tuple[list[LoanRow], list[PropertyRow]]:
             else:
                 fields[name] = child.text
         element.clear()
+        root.clear()  # drop finished assets so they do not pile up
 
         number = _text(fields.get("assetNumber"))
         if number is None:
             continue
 
-        if _float(fields.get("originalLoanAmount")) is not None:
+        sub = _SUB_NUMBER.match(number)
+        # A loan record has an origination date or no "-NNN" suffix. A
+        # sub-property record has neither. A blank amount does not matter.
+        is_loan = sub is None or _date(fields.get("originationDate")) is not None
+        if is_loan:
             loan = _loan_row(fields, prop_fields)
             loans.append(loan)
-            open_loan = number
-            seq[number] = 0
-            liquidated[number] = loan["liquidation_code"] is not None
             owner = number
+            last_seq[owner] = 1  # prop_seq 1 is reserved for the loan's own block
+            codes[owner] = loan["liquidation_code"]
+            seq = 1
         else:
-            sub = _SUB_NUMBER.match(number)
-            owner = sub.group("base") if sub else number
-            if owner not in seq:
+            owner = sub.group("base")
+            if owner not in last_seq:
                 continue  # sub-property with no loan record ahead of it
+            seq = last_seq[owner] + 1
         if not prop_fields:
             continue
-        row = _property_row(owner, seq[owner] + 1, prop_fields, liquidated.get(owner, False))
+        row = _property_row(owner, seq, prop_fields, codes[owner])
         if not any(row[k] is not None for k in _PROP_CORE):
             continue
-        seq[owner] += 1
+        last_seq[owner] = max(last_seq[owner], seq)
         props.append(row)
 
     return loans, props

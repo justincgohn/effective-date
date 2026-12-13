@@ -101,3 +101,24 @@ def ex102_url(filing: Filing) -> str | None:
 def is_cmbs(xml_head: bytes) -> bool:
     """True when the root namespace is the CMBS asset data schema."""
     return CMBS_NAMESPACE in xml_head
+
+
+HEAD_BYTES = 4096
+
+
+def fetch_head(url: str, cache_key: str | None = None) -> bytes:
+    """First 4 KB of a file, for `is_cmbs`, without downloading all of it.
+
+    Sends a Range header. If the server ignores it and sends the whole file,
+    only the head is kept, and the cache holds the head, never the full body.
+    """
+    body = http.fetch(
+        url,
+        cache_key=None if cache_key is None else cache_key + ".head",
+        headers={"Range": f"bytes=0-{HEAD_BYTES - 1}"},
+    )
+    if len(body) > HEAD_BYTES:
+        body = body[:HEAD_BYTES]
+        if cache_key is not None:
+            http._write_cache(cache_key + ".head", body)
+    return body

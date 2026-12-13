@@ -87,3 +87,50 @@ def test_parse_flags_liquidation_on_loan():
     by = {r["asset_number"]: r for r in loans}
     assert by["10"]["liquidation_code"] == "5"
     assert by["1"]["liquidation_code"] is None
+
+
+def _fix_xml(*assets: str) -> bytes:
+    return (
+        '<?xml version="1.0"?><assetData xmlns="http://www.sec.gov/edgar/document/'
+        'absee/cmbs/assetdata">' + "".join(assets) + "</assetData>"
+    ).encode()
+
+
+def _asset(number, loan=True, amount="1000000.00", prop=True, value="5000000.00"):
+    loan_xml = (
+        f"<originationDate>01-02-2024</originationDate>"
+        f"<originalLoanAmount>{amount}</originalLoanAmount>" if loan else ""
+    )
+    prop_xml = (
+        f"<property><propertyTypeCode>OF</propertyTypeCode>"
+        f"<valuationSecuritizationAmount>{value}</valuationSecuritizationAmount>"
+        f"</property>" if prop else ""
+    )
+    return f"<assets><assetNumber>{number}</assetNumber>{loan_xml}{prop_xml}</assets>"
+
+
+def test_partial_liquidation_loan_properties_not_excluded():
+    from ed.sec import clean
+
+    loans, props = parse.parse_ex102(_read("conduit_percent_occ.xml"))
+    loan4 = [r for r in loans if r["asset_number"] == "4"][0]
+    assert loan4["liquidation_code"] == "1"
+    four = [p for p in props if p["asset_number"] == "4"]
+    assert len(four) == 3
+    assert all(clean.clean_property(p)["excluded"] is False for p in four)
+    assert clean.clean_loan(loan4)["excluded"] is False
+
+
+def test_loan_with_blank_amount_keeps_its_property_and_subs():
+    xml = _fix_xml(_asset("7", amount=""), _asset("7-001", loan=False))
+    loans, props = parse.parse_ex102(xml)
+    assert [r["asset_number"] for r in loans] == ["7"]
+    assert loans[0]["original_amount"] is None
+    assert [(p["asset_number"], p["prop_seq"]) for p in props] == [("7", 1), ("7", 2)]
+
+
+def test_subproperties_start_at_seq_2_without_own_block():
+    xml = _fix_xml(_asset("9", prop=False), _asset("9-001", loan=False),
+                   _asset("9-002", loan=False))
+    _, props = parse.parse_ex102(xml)
+    assert [p["prop_seq"] for p in props] == [2, 3]
