@@ -97,7 +97,7 @@ Endpoint: POST `https://api.bls.gov/publicAPI/v1/timeseries/data/` with a JSON b
 | `school` | `PCU236222236222` | New school building construction | 2005-12 |
 | `office` | `PCU236223236223` | New office building construction | 2006-06 |
 | `health_care` | `PCU236224236224` | New health care building construction | 2012-06 |
-| `inputs` | `WPUIP2310001` | Inputs to new construction, goods | 1990-01 or earlier |
+| `inputs` | `WPUIP2310001` | Inputs to new construction, goods | 1986-06 |
 
 The most recent months are marked preliminary by BLS and are revised for up to four months after first publication.
 

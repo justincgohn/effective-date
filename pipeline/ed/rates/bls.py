@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from datetime import date
 
-from ed import http
+from ed import config, http
 
 URL = "https://api.bls.gov/publicAPI/v1/timeseries/data/"
 
@@ -93,13 +93,24 @@ def _post(start: int, end: int) -> bytes:
         }
     ).encode()
     # The unregistered limit is 25 queries a day, so reuse a day-old copy.
-    return http.fetch(
+    cache_key = f"bls/ppi-{start}-{end}.json"
+    raw = http.fetch(
         URL,
-        cache_key=f"bls/ppi-{start}-{end}.json",
+        cache_key=cache_key,
         max_age_days=1,
         data=body,
         headers={"Content-Type": "application/json"},
     )
+    # BLS answers 200 with REQUEST_NOT_PROCESSED at the daily limit. fetch has
+    # already cached that body, so remove it or every run today would reuse it.
+    try:
+        status = json.loads(raw).get("status")
+    except ValueError:
+        status = None
+    if status != "REQUEST_SUCCEEDED":
+        (config.CACHE_DIR / "raw" / cache_key).unlink(missing_ok=True)
+        raise ValueError(f"BLS request failed: {status}")
+    return raw
 
 
 def fetch() -> dict[str, dict]:

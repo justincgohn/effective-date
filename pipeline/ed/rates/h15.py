@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import bisect
+from datetime import date as _date
 
 from ed.rates import fedzip
 
@@ -58,8 +59,6 @@ def _value_on_or_before(series: dict, date: str) -> float | None:
 
 
 def _days(iso: str) -> int:
-    from datetime import date as _date
-
     return _date.fromisoformat(iso).toordinal()
 
 

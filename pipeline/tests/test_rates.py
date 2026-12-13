@@ -154,6 +154,7 @@ def test_bls_monthly_and_m13_dropped():
     assert ind["source"] == "ppi"
     assert len(ind["dates"]) == 12  # M13 dropped
     assert ind["dates"] == [f"2025-{m:02d}-01" for m in range(1, 13)]
+    # 999.0 is the M13 value, a synthetic edit to the fixture (see the task 3 report)
     assert 999.0 not in ind["values"]
     assert ind["values"][-1] == 198.86
 
@@ -233,3 +234,20 @@ def test_curve_on_skips_blank_tenor_and_unknown_date():
     assert h15.curve_on(series, "2026-12-10")[7.0] == 4.84
     # before the first date in the series: nothing
     assert h15.curve_on(series, "2000-01-01") == {}
+
+
+def test_bls_failed_status_leaves_no_cache_and_raises(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "CACHE_DIR", tmp_path / "cache")
+    bad = json.dumps(
+        {"status": "REQUEST_NOT_PROCESSED", "message": ["daily threshold reached"]}
+    ).encode()
+
+    def fake_urlopen_fetch(url, cache_key=None, max_age_days=None, **kw):
+        # behave like http.fetch: write the cache, then return the body
+        http._write_cache(cache_key, bad)
+        return bad
+
+    monkeypatch.setattr(http, "fetch", fake_urlopen_fetch)
+    with pytest.raises(ValueError):
+        bls._post(2016, 2025)
+    assert not (config.CACHE_DIR / "raw" / "bls" / "ppi-2016-2025.json").exists()
