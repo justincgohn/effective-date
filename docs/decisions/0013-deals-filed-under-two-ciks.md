@@ -32,15 +32,16 @@ In version 2026-12 this moves 18 of 2,537 sampled filings to another deal key. 3
 
 ### A ceiling on the implied amount
 
-An implied whole-loan amount above the appraised value falls back to the note sum. A whole loan larger than the property's value means a bad NCF or DSCR, often off by a factor of 100. This sits beside the 98% floor in decision 0009.
+An implied whole-loan amount above the appraised value falls back to the note sum. A whole loan larger than the property's value means a bad NCF or DSCR, often off by a factor of 100. The ceiling did not catch every such case: a DSCR read at the wrong scale can still land under the value. Decision 0009 now fixes the DSCR scale itself, and sanity rule 4 below checks for it. This sits beside the 98% floor in decision 0009.
 
 ### Build-time sanity check
 
 `pipeline/ed/sec/sanity.py` runs on every build. Any failure stops the build and names the problem.
 
 1. No shown window may have a weighted LTV above 100%. A window is shown when it has 10 or more loans (`MIN_LOANS`, and `THIN_LOANS` on the site). The weighted LTV of ten or more securitized loans cannot be above 100%: rated CMBS loans are underwritten well under that.
-2. No more than 1% of loans with an LTV may be above 100%. The double count put 3.3% there. After this fix 0.49% remain (71 of 14,555). These are single bad values on the note basis, spread over 55 deals, and they cannot move a window by much. A rise above 1% means a new systematic fault.
+2. No more than 1% of loans with an LTV may be above 100%. The double count put 3.3% there. After this fix 0.49% remain (71 of 14,552, after the DSCR scale fix in decision 0009). These are single bad values on the note basis, spread over 55 deals, and they cannot move a window by much. A rise above 1% means a new systematic fault.
 3. No two deal keys may share 10 or more identical loan rows. Chance overlap between different deals is 3 rows at most, and one deal under two keys shares 20 or more. Ten sits in the empty gap. This catches a deal that the half test failed to join.
+4. No loan on the implied basis may have a whole loan 80 to 125 times its note sum (added 2026-12-13, fix round 2). That band is the mark of a DSCR read at the wrong scale (decision 0009). The build before that fix had 3 loans in it. The largest real multiple in version 2026-12 is about 62 times, a large loan split across many trusts, so the band sits above every real case seen. A real loan in the band would stop the build for a manual look.
 
 A test also checks the published `loans.json` of the latest version against rule 1.
 
