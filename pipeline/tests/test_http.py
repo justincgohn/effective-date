@@ -4,6 +4,7 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import urllib.error
+import zlib
 
 import pytest
 
@@ -127,9 +128,14 @@ def test_retry_exhaustion(server_state):
 
 def test_corrupt_cache_refetches(server_state):
     url = server_state.base + "/ok"
+    damaged = bytearray(gzip.compress(b"x" * 1000))  # valid header
+    damaged[10] ^= 0x01  # first deflate byte: damages the stream itself
+    with pytest.raises(zlib.error):
+        gzip.decompress(bytes(damaged))  # precondition: zlib.error, not CRC
     payloads = [
         b"not gzip at all",
         gzip.compress(b"hello filing")[:-6],  # truncated gzip
+        bytes(damaged),
     ]
     for payload in payloads:
         cached = config.CACHE_DIR / "raw" / "sample" / "corrupt.txt"

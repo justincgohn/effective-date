@@ -13,6 +13,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 from pathlib import Path
 
 from ed import config
@@ -38,7 +39,7 @@ def _read_cache(cache_key: str, max_age_days: float | None) -> bytes | None:
             return None
     try:
         return gzip.decompress(path.read_bytes())
-    except (gzip.BadGzipFile, EOFError, OSError):
+    except (gzip.BadGzipFile, EOFError, OSError, zlib.error):
         return None  # corrupt or truncated: treat as a miss and refetch
 
 
