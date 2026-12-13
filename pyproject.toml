@@ -1,0 +1,13 @@
+[project]
+name = "effective-date"
+version = "0.1.0"
+description = "Commercial real estate market data as of a chosen month, from public primary sources."
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+testpaths = ["pipeline/tests"]
+pythonpath = ["pipeline"]
