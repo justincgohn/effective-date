@@ -78,8 +78,20 @@ main {
 
 .exhibit,
 .data-table tr,
-.source-line {
+.source-line,
+.region {
   break-inside: avoid;
+}
+
+/* A source line never starts a page: it stays with the chart or table above. */
+.source-line {
+  break-before: avoid;
+}
+
+/* The printed page is narrower than 48rem, so base.css would stack the four
+   regions in one column and push the source line to the next page. */
+.regions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .exhibit-title,
@@ -107,9 +119,44 @@ a {
   break-inside: avoid;
 }
 
+/* Strip plot dots are faint on screen. On paper, and in black ink, they need
+   more weight to show the spread. */
+.chart.strip path.dots {
+  fill: var(--ink-muted);
+  fill-opacity: 0.5;
+}
+
 /* The compare panel prints only its result, and only when there is one. */
 .compare:not(.has-subject),
 .compare .compare-layout,
 .compare .compare-message {
   display: none !important;
+}
+
+/* A compact footer, so it fits under the citation more often. */
+.site-footer {
+  padding-top: 6pt;
+  font-size: 8.5pt;
+  line-height: 1.35;
+}
+
+.site-footer p {
+  margin-bottom: 2pt;
+}
+
+/* A compact citation, so the byline footer fits on the same page. */
+main > .cite-box {
+  margin-bottom: 10pt;
+  padding-top: 8pt;
+}
+
+.cite-box .exhibit-title {
+  font-size: 12pt;
+  margin-bottom: 4pt;
+}
+
+.cite-text {
+  font-size: 9.5pt;
+  line-height: 1.4;
+  margin: 0;
 }

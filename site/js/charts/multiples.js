@@ -40,11 +40,13 @@ export function draw(el, opts, { animate = true } = {}) {
   const data = panelData(loans, metric, end);
   const months = data[0].months.length ? data[0].months : [end];
   const width = Math.max(280, Math.floor(el.clientWidth || 640));
-  const cols = width >= 720 ? 3 : 2;
-  const gapX = width >= 720 ? 28 : 16;
+  // Three columns from 700 px, so the printed page (7.3 in) gets three too.
+  const wide = width >= 700;
+  const cols = wide ? 3 : 2;
+  const gapX = wide ? 28 : 16;
   const gapY = 22;
   const panelW = (width - gapX * (cols - 1)) / cols;
-  const panelH = width >= 720 ? 128 : 112;
+  const panelH = wide ? 128 : 112;
   const head = 22;
   const axisH = 18;
   const rows = Math.ceil(TYPES.length / cols);
@@ -83,7 +85,7 @@ export function draw(el, opts, { animate = true } = {}) {
   const short = spanYears < 2;
   const xYears = short
     ? x.ticks(d3.utcMonth.every(spanYears < 0.75 && panelW >= 220 ? 3 : 6))
-    : x.ticks(d3.utcYear.every(Math.max(1, Math.ceil(spanYears / (width >= 720 ? 2.5 : 2)))));
+    : x.ticks(d3.utcYear.every(Math.max(1, Math.ceil(spanYears / (wide ? 2.5 : 2)))));
   const pad = short ? 26 : 14;
   const tickText = short ? d3.utcFormat("%b %Y") : (d) => d.getUTCFullYear();
   const endX = x(parseMonth(end));

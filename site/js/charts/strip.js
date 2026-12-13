@@ -203,8 +203,13 @@ export function draw(el, opts, { animate = true } = {}) {
   const sg = svg.select("g.subject");
   const subj = hasSubject ? [subject] : [];
   const sx = hasSubject ? cx(subject.value) : 0;
+  // Where the median label sits across the subject's leader line, the line
+  // starts below the label instead of running through it.
+  const med = labels.find((d) => d.strong);
+  const crosses = hasSubject && med
+    && Math.abs(sx - med.x) < textWidth(med.text, svg, "label-strong") / 2 + 3;
   sg.selectAll("line").data(subj).join("line")
-    .attr("x1", sx).attr("x2", sx).attr("y1", rowH + 2).attr("y2", top + bandH)
+    .attr("x1", sx).attr("x2", sx).attr("y1", crosses ? top - 3 : rowH + 2).attr("y2", top + bandH)
     .attr("stroke", "var(--compare)").attr("stroke-width", 2);
   sg.selectAll("path").data(subj).join("path")
     .attr("d", `M${sx},${top + bandH / 2 - 6}l6,6l-6,6l-6,-6z`) // 6px half width plus a 1.5px stroke
