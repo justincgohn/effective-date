@@ -72,3 +72,10 @@ def test_implied_amount_about_100_times_notes_fails():
     notes = {"ltv_basis": "notes", "note_amount_sum": 1_000_000.0, "whole_amount": 1_000_000.0}
     assert sanity.scale_problems([big, notes]) == []
     assert len(sanity.scale_problems([bad, big])) == 1
+
+
+def test_scale_rule_reads_only_implied_loans():
+    far = {"note_amount_sum": 1_000_000.0, "whole_amount": 200_000_000.0}
+    assert len(sanity.scale_problems([dict(far, ltv_basis="implied")])) == 1
+    assert sanity.scale_problems([dict(far, ltv_basis="notes")]) == []
+    assert sanity.scale_problems([dict(far, ltv_basis="implied", whole_amount=30_000_000.0)]) == []

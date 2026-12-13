@@ -230,3 +230,25 @@ def test_high_dscr_read_as_reported_without_notes_or_ncf():
     out = loans.enrich(loan(note_rate=5.0, props=props), CURVE)
     assert out["dscr_ncf"] == pytest.approx(40.0)
     assert out["ltv_basis"] == "notes"
+
+
+def _stale_coop(ncf):
+    # 40x at 5% interest only implies NCF / 2 against $1.5 million of notes.
+    props = [dict(_coop(40.0, 1_500_000.0)["props"][0], ncf_sec=ncf)]
+    return loan(note_rate=5.0, note_amount_sum=1_500_000.0, props=props)
+
+
+def test_high_dscr_with_stale_ncf_falls_to_the_notes():
+    # Read as 40x the DSCR implies $450,000, 30% of the notes. Divided by
+    # 100 it would imply $45 million, 30 times the notes. The multiple
+    # stands and the 98% floor falls back to the note sum.
+    out = loans.enrich(_stale_coop(900_000.0), CURVE)
+    assert out["dscr_ncf"] == pytest.approx(40.0)
+    assert out["ltv_basis"] == "notes"
+    assert out["whole_amount"] == pytest.approx(1_500_000.0)
+
+
+def test_high_dscr_divided_only_under_five_percent_of_notes():
+    # 6% of the notes as a multiple: kept. 4%: divided by 100.
+    assert loans.enrich(_stale_coop(180_000.0), CURVE)["dscr_ncf"] == pytest.approx(40.0)
+    assert loans.enrich(_stale_coop(120_000.0), CURVE)["dscr_ncf"] == pytest.approx(0.40)

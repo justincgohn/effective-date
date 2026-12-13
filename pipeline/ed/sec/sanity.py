@@ -22,10 +22,11 @@ MAX_SHARE_OVER_100 = 0.01
 # at most 3 by chance; one deal under two CIKs shares 20 or more.
 MAX_SHARED_ACROSS_DEALS = 10
 # A DSCR read at the wrong scale (40x taken as 0.40x) makes the implied
-# whole loan 100 times too large. No loan on the implied basis may sit in
-# this band of multiples of its note sum. The largest real multiple in
-# version 2026-12 is about 62x (a large loan split across many trusts).
-SCALE_ERROR_BAND = (80.0, 125.0)
+# whole loan about 100 times too large. No loan on the implied basis may
+# imply more than this multiple of its note sum. In version 2026-12 the
+# largest real multiple is about 62x (a large loan split across many
+# trusts), the next is about 30x, and 99.9% are under 14x.
+MAX_NOTE_MULTIPLE = 75.0
 
 
 class SanityError(SystemExit):
@@ -75,14 +76,13 @@ def deal_problems(loans: list[dict]) -> list[str]:
 
 
 def scale_problems(enriched: list[dict]) -> list[str]:
-    """Implied whole loans about 100 times the note sum: a DSCR scale error."""
-    low, high = SCALE_ERROR_BAND
-    hits = [r["whole_amount"] / r["note_amount_sum"] for r in enriched
+    """Implied whole loans far above the note sum: likely a DSCR scale error."""
+    hits = [r for r in enriched
             if r.get("ltv_basis") == "implied" and r.get("note_amount_sum") and r.get("whole_amount")
-            and low <= r["whole_amount"] / r["note_amount_sum"] <= high]
+            and r["whole_amount"] / r["note_amount_sum"] > MAX_NOTE_MULTIPLE]
     if hits:
-        return [f"{len(hits)} loans have an implied whole loan {low:.0f} to {high:.0f} times "
-                f"their note sum; a DSCR was read at the wrong scale"]
+        return [f"{len(hits)} loans have an implied whole loan more than {MAX_NOTE_MULTIPLE:.0f} times "
+                f"their note sum; check for a DSCR read at the wrong scale"]
     return []
 
 

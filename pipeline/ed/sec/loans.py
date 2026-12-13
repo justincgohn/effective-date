@@ -55,19 +55,25 @@ def _is_io(loan: dict) -> bool | None:
     return amort <= 0
 
 
-# A reported DSCR above this could be a multiple (co-op loans run 20x to 70x)
-# or a percentage (185 for 1.85x). The note sum decides (decision 0009).
+# A reported DSCR above this could be a multiple (co-op loans run up to
+# about 85x) or a percentage (185 for 1.85x). The note sum decides
+# (decision 0009).
 DSCR_AMBIGUOUS = 20
+# Read as a multiple, a true percentage implies about 1% of the note sum
+# (3.3% at the 99th percentile of real loans). Only below this share is a
+# DSCR above 20 divided by 100. Between this and the 98% floor the multiple
+# stands and the floor falls back to the note sum, so a stale NCF can never
+# turn into an amount far above the notes.
+PERCENT_SHARE = 0.05
 
 
 def _dscr(loan: dict, own: dict | None) -> float | None:
     """The DSCR as a multiple.
 
-    At or below 20 the value is a multiple. Above 20 it is read both ways,
-    and the note sum picks: the reported value stands when the amount it
-    implies is at least the floor share of the notes; otherwise it is a
-    percentage and is divided by 100. Read as a multiple when there is no
-    note sum or no implied amount to test.
+    At or below 20 the value is a multiple. Above 20 it is read as a
+    multiple unless the amount it implies is under PERCENT_SHARE of the note
+    sum; then it is a percentage and is divided by 100. Read as a multiple
+    when there is no note sum or no implied amount to test.
     """
     value = (own or {}).get("dscr_ncf_sec")
     if value is None or value <= 0:
@@ -76,7 +82,7 @@ def _dscr(loan: dict, own: dict | None) -> float | None:
         return value
     notes = loan.get("note_amount_sum")
     as_reported = _implied(loan, own, value)
-    if notes and as_reported is not None and as_reported < FLOOR * notes:
+    if notes and as_reported is not None and as_reported < PERCENT_SHARE * notes:
         return value / 100
     return value
 
