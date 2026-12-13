@@ -42,7 +42,6 @@
       <div class="prose">
         <p>This page says how every figure on Effective Date is built. It is written for appraisers, lenders, assessors and attorneys who need to cite a figure and defend it.</p>
         <p>The same text is kept in <a href="https://github.com/justincgohn/effective-date/blob/main/docs/methodology.md">docs/methodology.md</a> in the code repository. Field-level detail for every published file is in <a href="https://github.com/justincgohn/effective-date/blob/main/docs/data-dictionary.md">docs/data-dictionary.md</a>. Endpoints, series codes and reuse terms are in <a href="https://github.com/justincgohn/effective-date/blob/main/docs/data-sources.md">docs/data-sources.md</a>. All three are in <a href="https://github.com/justincgohn/effective-date/tree/main/docs">github.com/justincgohn/effective-date/docs</a>.</p>
-        <p>Where this page and the code differ, the code is what the site does, and this page needs a fix.</p>
       </div>
 
       <nav class="toc" aria-labelledby="toc-title">
@@ -131,14 +130,14 @@
       <ul>
       <li>Direction words: "up" or "down" when a change rounds to 5 basis points or more, otherwise "unchanged".</li>
       <li>"Sharply" when a 12-month change is 100 basis points or more.</li>
-      <li>A streak sentence ("for the third straight quarter") when the survey shows the same direction for 3 or more quarters in a row. A missing quarter ends a streak.</li>
+      <li>A streak sentence ("for the third straight quarter") when the survey shows the same direction for 3 or more quarters in a row. The count runs back from the latest survey on or before the month end, one published survey at a time, and stops at the first survey with a blank value or the other sign. A value of 0 has no direction, so it gets no streak.</li>
       <li>A standards value of exactly 0 reads "no net change".</li>
       <li>The loan sentence is left out when fewer than 10 new loans fall in the three-month window.</li>
       <li>SOFR is left out before April 2, 2018, when it was first published.</li>
       <li>Every number in the summary is read from the same values the sections show.</li>
       </ul>
 
-      <p>A 12-month change compares the value used with the value on or before the same day 12 months earlier, in basis points for rates and in percent for price indexes.</p>
+      <p>A 12-month change starts from the date of the value used, the last observation on or before the month end. It compares that value with the last observation on or before the same calendar day 12 months earlier (the last day of the month when that day does not exist). Rates change in basis points; price indexes change in percent. The target range is the exception: it compares the upper bound in force on the month end with the upper bound in force 12 months before the month end.</p>
 
       <p>The rates chart marks four dated events, each from a primary source: the emergency cut on March 15, 2020 (Federal Reserve), the first hike on March 16, 2022 (Federal Reserve), the failure of Silicon Valley Bank on March 10, 2023 (FDIC), and the first cut on September 18, 2024 (Federal Reserve).</p>
 
@@ -226,7 +225,7 @@
       <p>Each row is one property in one year, from Exhibit 102 filings. Two bases:</p>
 
       <ul>
-      <li><strong>Underwritten (U):</strong> the revenue and expenses the lender underwrote at securitization. The year is the year of the trust&rsquo;s first filing that lists the property.</li>
+      <li><strong>Underwritten (U):</strong> the revenue and expenses the lender underwrote at securitization. The year is the year of the loan&rsquo;s earliest filing in any trust that holds it.</li>
       <li><strong>Actual (A):</strong> an operating statement the servicer reported later. One row per property and fiscal year end. The statement must cover 11.5 to 12.5 months (about 350 to 380 days). The year is the year the statement ends.</li>
       </ul>
 
@@ -236,7 +235,7 @@
 
       <ul>
       <li>Revenue must be above zero.</li>
-      <li>Zero operating expenses are read as missing.</li>
+      <li>Zero operating expenses are read as missing (<code>clean_property</code> in <code>pipeline/ed/sec/clean.py</code>). This is a pipeline rule, not part of decision 0012. It changes no figure: a zero would give a 0% ratio, which the 5% floor drops anyway.</li>
       <li>A ratio below 5% or above 100% drops the row.</li>
       <li>Expenses per unit outside these ranges are set to missing. The row and its ratio stay (decision 0012).</li>
       </ul>
@@ -317,7 +316,7 @@
       <li>Three years to five years ending in the same year, not before the data&rsquo;s first year.</li>
       </ol>
 
-      <p>A step that would change nothing is skipped. The basis never widens. Each step taken adds a sentence to the result: "There were too few comparable properties in Texas, so the set was widened to the South." If the set still has fewer than 30 properties after every step, no percentile is given.</p>
+      <p>The size step is skipped when no size was entered. The year step is skipped when the data does not reach back earlier than the three-year start. The state step is always taken when the set is short. The basis never widens. Each step taken adds a sentence to the result: "There were too few comparable properties in Texas, so the set was widened to the South." If the set still has fewer than 30 properties after every step, no percentile is given.</p>
 
       <h3 id="the-percentile">The percentile</h3>
 
@@ -356,24 +355,78 @@
 
       <p>All sources are primary publishers. The site does not use FRED, Moody&rsquo;s, ICE BofA or SBA 504 data. Full endpoints and series codes are in <a href="https://github.com/justincgohn/effective-date/blob/main/docs/data-sources.md">docs/data-sources.md</a> in the code repository.</p>
 
-      <div class="table-scroll is-wide" tabindex="0" role="region" aria-label="Table, scrolls sideways">
-      <table class="data-table">
-      <thead><tr>
-      <th scope="col">Publisher</th>
-      <th scope="col">Series</th>
-      <th scope="col">Link</th>
-      <th scope="col">Frequency</th>
-      <th scope="col">Site start</th>
-      <th scope="col">Reuse terms</th>
-      </tr></thead><tbody>
-      <tr><td>Board of Governors of the Federal Reserve System</td><td>H.15 Selected Interest Rates: prime and Treasury constant maturities, 1 to 30 years</td><td><a href="https://www.federalreserve.gov/releases/h15/">federalreserve.gov/releases/h15</a></td><td>Daily</td><td>January 1, 2016</td><td>Public domain unless marked; cite the Board</td></tr>
-      <tr><td>Federal Reserve Bank of New York</td><td>Effective Federal Funds Rate, with target range fields</td><td><a href="https://www.newyorkfed.org/markets/reference-rates/effr">newyorkfed.org/markets/reference-rates/effr</a></td><td>Daily; range on change</td><td>January 4, 2016 (EFFR); December 16, 2008 (range)</td><td>Reuse with attribution under the NY Fed Terms of Use</td></tr>
-      <tr><td>Federal Reserve Bank of New York</td><td>Secured Overnight Financing Rate</td><td><a href="https://www.newyorkfed.org/markets/reference-rates/sofr">newyorkfed.org/markets/reference-rates/sofr</a></td><td>Daily</td><td>April 2, 2018</td><td>Reuse with attribution under the NY Fed Terms of Use</td></tr>
-      <tr><td>Board of Governors of the Federal Reserve System</td><td>Senior Loan Officer Opinion Survey</td><td><a href="https://www.federalreserve.gov/releases/sloos/">federalreserve.gov/releases/sloos</a></td><td>Quarterly</td><td>January 2016 survey</td><td>Public domain unless marked; cite the Board</td></tr>
-      <tr><td>Board of Governors of the Federal Reserve System</td><td>Charge-Off and Delinquency Rates on Loans and Leases at Commercial Banks</td><td><a href="https://www.federalreserve.gov/releases/chargeoff/">federalreserve.gov/releases/chargeoff</a></td><td>Quarterly</td><td>First quarter 2016</td><td>Public domain unless marked; cite the Board</td></tr>
-      <tr><td>U.S. Bureau of Labor Statistics</td><td>Producer Price Index, construction</td><td><a href="https://www.bls.gov/ppi/">bls.gov/ppi</a></td><td>Monthly</td><td>January 2016</td><td>Public domain; cite BLS</td></tr>
-      <tr><td>U.S. Securities and Exchange Commission</td><td>EDGAR Form ABS-EE, Exhibit 102</td><td><a href="https://www.sec.gov/edgar/search/">sec.gov/edgar/search</a></td><td>Monthly filings</td><td>Loans originated from December 2016; expense years from 2015</td><td>Public; SEC access policy</td></tr>
-      </tbody></table></div>
+      <div class="source-list">
+      <section class="source-item">
+      <h3 class="source-name">H.15 Selected Interest Rates: prime and Treasury constant maturities, 1 to 30 years</h3>
+      <p class="source-publisher">Board of Governors of the Federal Reserve System</p>
+      <dl class="source-facts">
+      <dt>Link</dt><dd><a href="https://www.federalreserve.gov/releases/h15/">federalreserve.gov/releases/h15</a></dd>
+      <dt>Frequency</dt><dd>Daily</dd>
+      <dt>Start on this site</dt><dd>January 4, 2016</dd>
+      <dt>Reuse terms</dt><dd>Public domain unless marked; cite the Board</dd>
+      </dl>
+      </section>
+      <section class="source-item">
+      <h3 class="source-name">Effective Federal Funds Rate, with target range fields</h3>
+      <p class="source-publisher">Federal Reserve Bank of New York</p>
+      <dl class="source-facts">
+      <dt>Link</dt><dd><a href="https://www.newyorkfed.org/markets/reference-rates/effr">newyorkfed.org/markets/reference-rates/effr</a></dd>
+      <dt>Frequency</dt><dd>Daily; range on change</dd>
+      <dt>Start on this site</dt><dd>January 4, 2016 (EFFR); December 16, 2008 (range)</dd>
+      <dt>Reuse terms</dt><dd>Reuse with attribution under the NY Fed Terms of Use</dd>
+      </dl>
+      </section>
+      <section class="source-item">
+      <h3 class="source-name">Secured Overnight Financing Rate</h3>
+      <p class="source-publisher">Federal Reserve Bank of New York</p>
+      <dl class="source-facts">
+      <dt>Link</dt><dd><a href="https://www.newyorkfed.org/markets/reference-rates/sofr">newyorkfed.org/markets/reference-rates/sofr</a></dd>
+      <dt>Frequency</dt><dd>Daily</dd>
+      <dt>Start on this site</dt><dd>April 2, 2018</dd>
+      <dt>Reuse terms</dt><dd>Reuse with attribution under the NY Fed Terms of Use</dd>
+      </dl>
+      </section>
+      <section class="source-item">
+      <h3 class="source-name">Senior Loan Officer Opinion Survey</h3>
+      <p class="source-publisher">Board of Governors of the Federal Reserve System</p>
+      <dl class="source-facts">
+      <dt>Link</dt><dd><a href="https://www.federalreserve.gov/releases/sloos/">federalreserve.gov/releases/sloos</a></dd>
+      <dt>Frequency</dt><dd>Quarterly</dd>
+      <dt>Start on this site</dt><dd>January 2016 survey</dd>
+      <dt>Reuse terms</dt><dd>Public domain unless marked; cite the Board</dd>
+      </dl>
+      </section>
+      <section class="source-item">
+      <h3 class="source-name">Charge-Off and Delinquency Rates on Loans and Leases at Commercial Banks</h3>
+      <p class="source-publisher">Board of Governors of the Federal Reserve System</p>
+      <dl class="source-facts">
+      <dt>Link</dt><dd><a href="https://www.federalreserve.gov/releases/chargeoff/">federalreserve.gov/releases/chargeoff</a></dd>
+      <dt>Frequency</dt><dd>Quarterly</dd>
+      <dt>Start on this site</dt><dd>First quarter 2016</dd>
+      <dt>Reuse terms</dt><dd>Public domain unless marked; cite the Board</dd>
+      </dl>
+      </section>
+      <section class="source-item">
+      <h3 class="source-name">Producer Price Index, construction</h3>
+      <p class="source-publisher">U.S. Bureau of Labor Statistics</p>
+      <dl class="source-facts">
+      <dt>Link</dt><dd><a href="https://www.bls.gov/ppi/">bls.gov/ppi</a></dd>
+      <dt>Frequency</dt><dd>Monthly</dd>
+      <dt>Start on this site</dt><dd>January 2016</dd>
+      <dt>Reuse terms</dt><dd>Public domain; cite BLS</dd>
+      </dl>
+      </section>
+      <section class="source-item">
+      <h3 class="source-name">EDGAR Form ABS-EE, Exhibit 102</h3>
+      <p class="source-publisher">U.S. Securities and Exchange Commission</p>
+      <dl class="source-facts">
+      <dt>Link</dt><dd><a href="https://www.sec.gov/edgar/search/">sec.gov/edgar/search</a></dd>
+      <dt>Frequency</dt><dd>Monthly filings</dd>
+      <dt>Start on this site</dt><dd>Loans originated from December 2016; expense years from 2015</dd>
+      <dt>Reuse terms</dt><dd>Public; SEC access policy</dd>
+      </dl>
+      </section>
+      </div>
 
       <p>Every exhibit has a source line in this form: <code>Source: &lt;publisher&gt;, &lt;series&gt;. Data through &lt;Month D, YYYY&gt;.</code></p>
 
@@ -447,20 +500,22 @@
 
       <p>Cell: industrial, trailing three-month window ending June 2020. The published window has two loans.</p>
 
-      <div class="table-scroll is-wide" tabindex="0" role="region" aria-label="Table, scrolls sideways">
+      <p>Each loan was found in its trust&rsquo;s public Exhibit 102 filing on SEC EDGAR, and its raw note rate was read straight from the filing&rsquo;s <code>exh_102.xml</code> with a throwaway script, not through the pipeline&rsquo;s parser. Anyone can repeat the check from the public filings. The trust and filing numbers are not printed here, because the project publishes no loan identifiers.</p>
+
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Table, scrolls sideways">
       <table class="data-table">
       <thead><tr>
-      <th scope="col">Loan</th>
-      <th scope="col">Raw XML rate</th>
-      <th scope="col">Cleaned rate</th>
-      <th scope="col">Original amount</th>
-      <th scope="col">Implied whole amount</th>
+      <th scope="col">Field</th>
+      <th scope="col">First loan</th>
+      <th scope="col">Second loan</th>
       </tr></thead><tbody>
-      <tr><td>First</td><td>0.04040000</td><td>4.04%</td><td>$6,630,000</td><td>$6,625,621</td></tr>
-      <tr><td>Second</td><td>0.04657700</td><td>4.6577%</td><td>$8,250,000</td><td>$8,258,852</td></tr>
+      <tr><td>Raw XML rate</td><td>0.04040000</td><td>0.04657700</td></tr>
+      <tr><td>Cleaned rate</td><td>4.04%</td><td>4.6577%</td></tr>
+      <tr><td>Original amount</td><td>$6,630,000</td><td>$8,250,000</td></tr>
+      <tr><td>Implied whole amount</td><td>$6,625,621</td><td>$8,258,852</td></tr>
       </tbody></table></div>
 
-      <p>The raw rates were read straight from each filing&rsquo;s <code>exh_102.xml</code> with a throwaway script, not through the pipeline&rsquo;s parser. The trust and filing numbers are in <code>docs/methodology.md</code> in the code repository; the site does not publish them.</p>
+      <p>Compared: the hand-weighted note rate against the published <code>rate_w</code> for the window.</p>
 
       <p>Weighted by implied whole amount: (4.04 &times; 6,625,621 + 4.6577 &times; 8,258,852) / 14,884,473 = 4.3827%.</p>
 
@@ -471,6 +526,8 @@
       <h3 id="version-2026-12-expense-cell-median-2026-12-13">Version 2026-12, expense cell median (2026-12-13)</h3>
 
       <p>Cell: office, Texas, actual statements (basis A), fiscal year ending 2023.</p>
+
+      <p>Compared: the row count and median expense ratio rebuilt by hand from the stored statements against the published rows in <code>expenses.json</code>. The statements come from public Exhibit 102 filings on SEC EDGAR.</p>
 
       <p>A throwaway script rebuilt the cell from the stored property statements: one record per property and year-end, a statement period of 350 to 380 days, revenue above zero, and an expense ratio from 0.05 to 1.00.</p>
 
@@ -552,7 +609,7 @@
 
       <p>Accent and compare have close to the same lightness, so they are told apart by hue: red against blue. That pair holds up under the three common color vision differences. The check simulated each one with the Machado (2009) matrices and measured the CIELAB difference between the two colors. A difference above about 20 is easy to see.</p>
 
-      <div class="table-scroll is-wide" tabindex="0" role="region" aria-label="Table, scrolls sideways">
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Table, scrolls sideways">
       <table class="data-table">
       <thead><tr>
       <th scope="col">Pair</th>

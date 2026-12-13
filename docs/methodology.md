@@ -4,8 +4,6 @@ This file says how every figure on Effective Date is built. It is written for ap
 
 The site page `site/methodology.html` carries the same content. The two are edited by hand and kept in step. Field-level detail for every published file is in [data-dictionary.md](data-dictionary.md). Endpoints, series codes and reuse terms are in [data-sources.md](data-sources.md). The code and these documents are at https://github.com/justincgohn/effective-date (see `docs/`).
 
-Where this file and the code differ, the code is what the site does, and this file needs a fix.
-
 ## Contents
 
 1. [Dates and versions](#dates-and-versions)
@@ -77,13 +75,13 @@ The rules:
 
 - Direction words: "up" or "down" when a change rounds to 5 basis points or more, otherwise "unchanged".
 - "Sharply" when a 12-month change is 100 basis points or more.
-- A streak sentence ("for the third straight quarter") when the survey shows the same direction for 3 or more quarters in a row. A missing quarter ends a streak.
+- A streak sentence ("for the third straight quarter") when the survey shows the same direction for 3 or more quarters in a row. The count runs back from the latest survey on or before the month end, one published survey at a time, and stops at the first survey with a blank value or the other sign. A value of 0 has no direction, so it gets no streak.
 - A standards value of exactly 0 reads "no net change".
 - The loan sentence is left out when fewer than 10 new loans fall in the three-month window.
 - SOFR is left out before April 2, 2018, when it was first published.
 - Every number in the summary is read from the same values the sections show.
 
-A 12-month change compares the value used with the value on or before the same day 12 months earlier, in basis points for rates and in percent for price indexes.
+A 12-month change starts from the date of the value used, the last observation on or before the month end. It compares that value with the last observation on or before the same calendar day 12 months earlier (the last day of the month when that day does not exist). Rates change in basis points; price indexes change in percent. The target range is the exception: it compares the upper bound in force on the month end with the upper bound in force 12 months before the month end.
 
 The rates chart marks four dated events, each from a primary source: the emergency cut on March 15, 2020 (Federal Reserve), the first hike on March 16, 2022 (Federal Reserve), the failure of Silicon Valley Bank on March 10, 2023 (FDIC), and the first cut on September 18, 2024 (Federal Reserve).
 
@@ -159,7 +157,7 @@ The 12-month change is value / value 12 months earlier, less 1. The chart rebase
 
 Each row is one property in one year, from Exhibit 102 filings. Two bases:
 
-- **Underwritten (U):** the revenue and expenses the lender underwrote at securitization. The year is the year of the trust's first filing that lists the property.
+- **Underwritten (U):** the revenue and expenses the lender underwrote at securitization. The year is the year of the loan's earliest filing in any trust that holds it.
 - **Actual (A):** an operating statement the servicer reported later. One row per property and fiscal year end. The statement must cover 11.5 to 12.5 months (about 350 to 380 days). The year is the year the statement ends.
 
 The expense ratio is operating expenses over effective gross revenue. Expenses per unit are operating expenses over the property's size: per sq ft for office, retail, industrial and mixed use; per unit for multifamily, self storage and manufactured housing (sites); per room for lodging.
@@ -167,7 +165,7 @@ The expense ratio is operating expenses over effective gross revenue. Expenses p
 ### Cleaning
 
 - Revenue must be above zero.
-- Zero operating expenses are read as missing.
+- Zero operating expenses are read as missing (`clean_property` in `pipeline/ed/sec/clean.py`). This is a pipeline rule, not part of decision 0012. It changes no figure: a zero would give a 0% ratio, which the 5% floor drops anyway.
 - A ratio below 5% or above 100% drops the row.
 - Expenses per unit outside these ranges are set to missing. The row and its ratio stay (decision 0012).
 
@@ -231,7 +229,7 @@ The set starts with the subject's type and state, its size band and the three ye
 2. Size band to all sizes (only if a size was entered).
 3. Three years to five years ending in the same year, not before the data's first year.
 
-A step that would change nothing is skipped. The basis never widens. Each step taken adds a sentence to the result: "There were too few comparable properties in Texas, so the set was widened to the South." If the set still has fewer than 30 properties after every step, no percentile is given.
+The size step is skipped when no size was entered. The year step is skipped when the data does not reach back earlier than the three-year start. The state step is always taken when the set is short. The basis never widens. Each step taken adds a sentence to the result: "There were too few comparable properties in Texas, so the set was widened to the South." If the set still has fewer than 30 properties after every step, no percentile is given.
 
 ### The percentile
 
@@ -268,7 +266,7 @@ All sources are primary publishers. The site does not use FRED, Moody's, ICE Bof
 
 | Publisher | Series | Link | Frequency | Site start | Reuse terms |
 |---|---|---|---|---|---|
-| Board of Governors of the Federal Reserve System | H.15 Selected Interest Rates: prime and Treasury constant maturities, 1 to 30 years | https://www.federalreserve.gov/releases/h15/ | Daily | January 1, 2016 | Public domain unless marked; cite the Board |
+| Board of Governors of the Federal Reserve System | H.15 Selected Interest Rates: prime and Treasury constant maturities, 1 to 30 years | https://www.federalreserve.gov/releases/h15/ | Daily | January 4, 2016 | Public domain unless marked; cite the Board |
 | Federal Reserve Bank of New York | Effective Federal Funds Rate, with target range fields | https://www.newyorkfed.org/markets/reference-rates/effr | Daily; range on change | January 4, 2016 (EFFR); December 16, 2008 (range) | Reuse with attribution under the NY Fed Terms of Use |
 | Federal Reserve Bank of New York | Secured Overnight Financing Rate | https://www.newyorkfed.org/markets/reference-rates/sofr | Daily | April 2, 2018 | Reuse with attribution under the NY Fed Terms of Use |
 | Board of Governors of the Federal Reserve System | Senior Loan Officer Opinion Survey | https://www.federalreserve.gov/releases/sloos/ | Quarterly | January 2016 survey | Public domain unless marked; cite the Board |
@@ -336,12 +334,16 @@ Project rules that bind every page and file:
 
 Cell: industrial, trailing three-month window ending June 2020. The published window has two loans.
 
-| Trust CIK | Accession | Asset | Raw XML rate | Cleaned rate | Original amount | Implied whole amount |
-|---|---|---|---|---|---|---|
-| 1816147 | 0001539497-20-000966 | 31 | 0.04040000 | 4.04% | $6,630,000 | $6,625,621 |
-| 1818654 | 0001539497-20-001047 | 22 | 0.04657700 | 4.6577% | $8,250,000 | $8,258,852 |
+Each loan was found in its trust's public Exhibit 102 filing on SEC EDGAR, and its raw note rate was read straight from the filing's `exh_102.xml` with a throwaway script, not through the pipeline's parser. Anyone can repeat the check from the public filings. The trust and filing numbers are not printed here, because the project publishes no loan identifiers.
 
-The raw rates were read straight from each filing's `exh_102.xml` with a throwaway script, not through the pipeline's parser.
+| Field | First loan | Second loan |
+|---|---|---|
+| Raw XML rate | 0.04040000 | 0.04657700 |
+| Cleaned rate | 4.04% | 4.6577% |
+| Original amount | $6,630,000 | $8,250,000 |
+| Implied whole amount | $6,625,621 | $8,258,852 |
+
+Compared: the hand-weighted note rate against the published `rate_w` for the window.
 
 Weighted by implied whole amount: (4.04 x 6,625,621 + 4.6577 x 8,258,852) / 14,884,473 = 4.3827%.
 
@@ -352,6 +354,8 @@ The implied amounts sit within 0.1% of the original loan amounts, as they should
 ### Version 2026-12, expense cell median (2026-12-13)
 
 Cell: office, Texas, actual statements (basis A), fiscal year ending 2023.
+
+Compared: the row count and median expense ratio rebuilt by hand from the stored statements against the published rows in `expenses.json`. The statements come from public Exhibit 102 filings on SEC EDGAR.
 
 A throwaway script rebuilt the cell from the stored property statements: one record per property and year-end, a statement period of 350 to 380 days, revenue above zero, and an expense ratio from 0.05 to 1.00.
 
