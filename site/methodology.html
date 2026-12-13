@@ -38,6 +38,542 @@
         <h1>Methodology and sources</h1>
         <p class="dek">How each figure is built, and where the data comes from.</p>
       </header>
+
+      <div class="prose">
+        <p>This page says how every figure on Effective Date is built. It is written for appraisers, lenders, assessors and attorneys who need to cite a figure and defend it.</p>
+        <p>The same text is kept in <a href="https://github.com/justincgohn/effective-date/blob/main/docs/methodology.md">docs/methodology.md</a> in the code repository. Field-level detail for every published file is in <a href="https://github.com/justincgohn/effective-date/blob/main/docs/data-dictionary.md">docs/data-dictionary.md</a>. Endpoints, series codes and reuse terms are in <a href="https://github.com/justincgohn/effective-date/blob/main/docs/data-sources.md">docs/data-sources.md</a>. All three are in <a href="https://github.com/justincgohn/effective-date/tree/main/docs">github.com/justincgohn/effective-date/docs</a>.</p>
+        <p>Where this page and the code differ, the code is what the site does, and this page needs a fix.</p>
+      </div>
+
+      <nav class="toc" aria-labelledby="toc-title">
+        <h2 id="toc-title">Contents</h2>
+        <ol>
+          <li><a href="#dates-and-versions">Dates and versions</a></li>
+          <li><a href="#written-summary">Written summary</a></li>
+          <li><a href="#rates">Rates</a></li>
+          <li><a href="#loan-terms">Loan terms</a></li>
+          <li><a href="#lending-conditions">Lending conditions</a></li>
+          <li><a href="#construction-costs">Construction costs</a></li>
+          <li><a href="#operating-expense-benchmarks">Operating expense benchmarks</a></li>
+          <li><a href="#compare-panel">Compare panel</a></li>
+          <li><a href="#coverage-and-limits">Coverage and limits</a></li>
+          <li><a href="#sources">Sources</a></li>
+          <li><a href="#fixed-settings">Fixed settings</a></li>
+          <li><a href="#checks">Checks</a></li>
+          <li><a href="#design">Design</a></li>
+        </ol>
+      </nav>
+
+      <div class="prose">
+      <h2 id="dates-and-versions">Dates and versions</h2>
+
+      <h3 id="the-effective-date">The effective date</h3>
+
+      <p>The home page shows the market as of the end of a chosen month. The range runs from December 2016 to the month of the last SEC filing read. A link carries the month, the property type and the data version: <code>?date=YYYY-MM&amp;type=&lt;slug&gt;&amp;v=YYYY-MM</code>.</p>
+
+      <p>With no month in the link, the page opens the latest complete month. That is the month before the month the data was built. Version 2026-12 was built on December 13, 2026, so it opens November 2026. December 2026 can still be chosen. While a month is not over, the page says so and lists how far each source runs.</p>
+
+      <h3 id="how-each-source-is-dated">How each source is dated</h3>
+
+      <p>Every value is read as the last published observation on or before the end of the chosen month.</p>
+
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Table, scrolls sideways">
+      <table class="data-table">
+      <thead><tr>
+      <th scope="col">Source</th>
+      <th scope="col">Date stored</th>
+      <th scope="col">Example</th>
+      </tr></thead><tbody>
+      <tr><td>H.15 rates, EFFR, SOFR</td><td>The business day of the observation</td><td>2026-12-10</td></tr>
+      <tr><td>Federal funds target range</td><td>The day a new range took effect</td><td>2026-12-10</td></tr>
+      <tr><td>Senior Loan Officer survey</td><td>The last day of the survey month</td><td>The fourth-quarter 2026 survey, stamped 2026-12-31 by the Board, is stored as 2026-10-31</td></tr>
+      <tr><td>Charge-off and delinquency rates</td><td>The quarter end</td><td>2026-09-30</td></tr>
+      <tr><td>Producer price indexes</td><td>The last day of the month</td><td>October 2026 is stored as 2026-10-31</td></tr>
+      <tr><td>SEC loan terms</td><td>The loan&rsquo;s origination date, grouped by month</td><td></td></tr>
+      <tr><td>SEC expense rows</td><td>U: the year of first filing. A: the year the statement period ends</td><td></td></tr>
+      </tbody></table></div>
+
+      <p>The "as of" date in the summary and the rates exhibit is the date of the 10-year Treasury observation used: the last one on or before the month end. For November 2026 that is the last business day of November.</p>
+
+      <h3 id="publication-lag">Publication lag</h3>
+
+      <p>Each figure is the value for the chosen month as it stands in the current data version. It is not what was published at the time.</p>
+
+      <p>Agencies revise. BLS revises producer prices for up to four months. The Board revises bank delinquency for earlier quarters. Loans are securitized months after they close, so later filings add loans to past months.</p>
+
+      <p>The site does not model release dates either. A survey dated October 31 was released in early November. A quarter of bank delinquency is released about two months after the quarter ends. A figure shown for a month may not have been public at that month&rsquo;s end.</p>
+
+      <p>Two things handle citation drift:</p>
+
+      <ul>
+      <li>Every source line says how far that source runs: "Data through Month D, YYYY."</li>
+      <li>Every refresh writes a frozen data version in <code>site/data/v/YYYY-MM/</code> and never edits an older one. A link with <code>v=YYYY-MM</code> shows that version&rsquo;s figures for as long as the site is up. When a newer version exists, the page says so. When a link names a version that does not exist, the page shows the latest data with the note "Version X not found. Showing the latest data."</li>
+      </ul>
+
+      <h3 id="preliminary-months">Preliminary months</h3>
+
+      <p>The last two months of loan data are labeled Preliminary. In version 2026-12 those are November and December 2026. Late securitizations are still arriving for those months.</p>
+
+      <h2 id="written-summary">Written summary</h2>
+
+      <p>The summary at the top of the home page is written by fixed rules in <code>site/js/rules.js</code>. No person or model writes it. It has three to five sentences, in this order:</p>
+
+      <ol>
+      <li>The 10-year Treasury yield on the "as of" date, with its 12-month move.</li>
+      <li>The federal funds target range, and SOFR when it exists.</li>
+      <li>The average note rate and spread on new securitized loans in the three months ending on the month end (or the last SEC filing date, if earlier).</li>
+      <li>The net share of banks tightening or easing standards, from the Senior Loan Officer survey. The survey category follows the property type: multifamily and manufactured housing use the multifamily series; every other type uses nonfarm nonresidential.</li>
+      <li>The delinquency rate on bank commercial real estate loans, as of its quarter, with its 12-month move.</li>
+      </ol>
+
+      <p>The rules:</p>
+
+      <ul>
+      <li>Direction words: "up" or "down" when a change rounds to 5 basis points or more, otherwise "unchanged".</li>
+      <li>"Sharply" when a 12-month change is 100 basis points or more.</li>
+      <li>A streak sentence ("for the third straight quarter") when the survey shows the same direction for 3 or more quarters in a row. A missing quarter ends a streak.</li>
+      <li>A standards value of exactly 0 reads "no net change".</li>
+      <li>The loan sentence is left out when fewer than 10 new loans fall in the three-month window.</li>
+      <li>SOFR is left out before April 2, 2018, when it was first published.</li>
+      <li>Every number in the summary is read from the same values the sections show.</li>
+      </ul>
+
+      <p>A 12-month change compares the value used with the value on or before the same day 12 months earlier, in basis points for rates and in percent for price indexes.</p>
+
+      <p>The rates chart marks four dated events, each from a primary source: the emergency cut on March 15, 2020 (Federal Reserve), the first hike on March 16, 2022 (Federal Reserve), the failure of Silicon Valley Bank on March 10, 2023 (FDIC), and the first cut on September 18, 2024 (Federal Reserve).</p>
+
+      <h2 id="rates">Rates</h2>
+
+      <p>The rates table shows the federal funds target range, the effective federal funds rate (EFFR), SOFR, the bank prime loan rate and the 5-, 7- and 10-year Treasury constant maturity yields. Each value is the last observation on or before the month end. The 12-month change is in basis points; for the target range it uses the upper bound.</p>
+
+      <p>The chart shows the 24 months ending on the "as of" date. The shaded band is the target range. Ticks mark each change in the range.</p>
+
+      <p>SOFR shows <code>Not published</code> for dates before April 2, 2018. The target range starts on December 16, 2008, when it became a range.</p>
+
+      <h2 id="loan-terms">Loan terms</h2>
+
+      <p>Loan terms come from Form ABS-EE Exhibit 102 filings with the SEC. These list every loan in a public commercial mortgage-backed securities (CMBS) trust.</p>
+
+      <h3 id="the-set">The set</h3>
+
+      <ul>
+      <li><strong>Window:</strong> loans originated in the three months ending on the chosen month. The window ending June 2020 holds April, May and June 2020.</li>
+      <li><strong>Property type:</strong> the type of the loan&rsquo;s largest property by securitization value. Codes HC (health care), CH, ZZ and 98 count in "All types" only.</li>
+      <li><strong>One loan, many notes:</strong> a large loan is often split into notes held by several trusts. Each trust reports its own note. The pipeline joins notes into one loan when they share any of three keys, chained together (decision 0011):</li>
+      </ul>
+
+      <p>  1. origination date, note rate to 4 places, maturity date and the first property&rsquo;s ZIP code;   2. origination date, note rate to 4 places and the first property&rsquo;s underwritten net cash flow to the dollar;   3. the same trust and asset number with the note rate to 2 places.</p>
+
+      <ul>
+      <li><strong>Left out:</strong> fully defeased loans and loans with a liquidation code other than partial curtailment.</li>
+      <li><strong>Filings read:</strong> for each trust, its first Exhibit 102, its last filing of each calendar year and its latest filing (decision 0010).</li>
+      </ul>
+
+      <h3 id="the-figures">The figures</h3>
+
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Table, scrolls sideways">
+      <table class="data-table">
+      <thead><tr>
+      <th scope="col">Figure</th>
+      <th scope="col">Formula</th>
+      </tr></thead><tbody>
+      <tr><td>Loans</td><td>Count of unique loans in the window.</td></tr>
+      <tr><td>Total amount</td><td>Sum of whole-loan amounts.</td></tr>
+      <tr><td>Average note rate</td><td>Note rate weighted by whole-loan amount.</td></tr>
+      <tr><td>Spread over Treasury</td><td>Note rate less the Treasury yield at the loan&rsquo;s term, weighted by whole-loan amount, in basis points.</td></tr>
+      <tr><td>Debt service coverage</td><td>Median underwritten DSCR on net cash flow.</td></tr>
+      <tr><td>Loan-to-value</td><td>Whole-loan amount over securitization value, weighted by whole-loan amount.</td></tr>
+      <tr><td>Debt yield</td><td>Median of underwritten NOI over whole-loan amount.</td></tr>
+      <tr><td>Interest only</td><td>Share of loans that are interest only for the full term, among loans whose status is known.</td></tr>
+      <tr><td>Amortization</td><td>Median original amortization term, amortizing loans only.</td></tr>
+      <tr><td>Loan term</td><td>Median original term.</td></tr>
+      </tbody></table></div>
+
+      <p>The page shows terms in years.</p>
+
+      <h3 id="inputs-and-cleaning">Inputs and cleaning</h3>
+
+      <ul>
+      <li><strong>Note rate.</strong> Filers write 3.456, 0.03456 or 0.0003456 for the same rate. Zero or below is missing. Below 0.0025 is multiplied by 10,000. Below 0.25 is multiplied by 100. A result outside 0.5% to 25% is missing.</li>
+      <li><strong>Treasury yield at the term.</strong> A straight-line interpolation of the H.15 constant maturity curve at 1, 2, 3, 5, 7, 10, 20 and 30 years, at the loan term in years. Each point is the latest value on or before the origination date, up to 7 days back. Past the 1-year or 30-year end, the curve is held flat. The spread is rounded to 0.1 basis point.</li>
+      <li><strong>Whole-loan amount.</strong> One trust&rsquo;s note understates LTV and overstates debt yield, so the whole loan is implied from underwritten NCF, DSCR, note rate and amortization (decision 0009). Interest only: NCF / (DSCR &times; rate). Amortizing: NCF / (DSCR &times; 12 &times; factor), where factor = r / (1 - (1 + r)^-n), r is the rate over 12 and n is the amortization in months. With an input missing, the sum of the trusts&rsquo; note amounts is used. An implied amount below 98% of that note sum is treated as a bad input, and the note sum is used.</li>
+      <li><strong>DSCR.</strong> Zero or below is missing. A value above 20 is read as a percentage and divided by 100, so 185 becomes 1.85x.</li>
+      <li><strong>Outliers.</strong> When LTV is above 1.5 or debt yield above 0.5, both are set to missing for that loan. Its rate and spread still count.</li>
+      <li><strong>Portfolio loans.</strong> The portfolio total row is used for value and NOI when the filing has one; otherwise the sub-properties are summed. Sub-properties with no allocated value get no loan-level figures.</li>
+      <li><strong>Interest only.</strong> A loan is interest only when its interest-only period covers the full term, or its amortization is zero. A loan with a partial interest-only period counts as amortizing.</li>
+      </ul>
+
+      <h3 id="thin-samples">Thin samples</h3>
+
+      <p>When fewer than 10 loans fall in the window, the page shows the count and the label "Thin sample" and hides the figures. The small multiples leave those windows blank. A window with no loans at all shows "0 loans".</p>
+
+      <h2 id="lending-conditions">Lending conditions</h2>
+
+      <p><strong>Senior Loan Officer Opinion Survey.</strong> Quarterly. Net percent of banks: the share reporting tighter standards less the share reporting easier ones, and the share reporting stronger demand less weaker. The table shows standards and demand for construction and land development, nonfarm nonresidential and multifamily loans. Each survey is dated to the end of its survey month (January, April, July or October).</p>
+
+      <p><strong>Charge-off and delinquency rates.</strong> Quarterly, all commercial banks, seasonally adjusted, commercial real estate loans. The table shows each rate as of its latest quarter on or before the month end, with the 12-month change in basis points. These are bank loans, not CMBS loans.</p>
+
+      <h2 id="construction-costs">Construction costs</h2>
+
+      <p>Six BLS producer price indexes: new industrial, warehouse, school, office and health care building construction, and inputs to new construction (goods). The headline uses the office index for office, the industrial index for industrial, and the inputs index for every other type.</p>
+
+      <p>The 12-month change is value / value 12 months earlier, less 1. The chart rebases each index to 100 at its first value on or after the date 24 months before the month end.</p>
+
+      <h2 id="operating-expense-benchmarks">Operating expense benchmarks</h2>
+
+      <h3 id="expense-set">The set</h3>
+
+      <p>Each row is one property in one year, from Exhibit 102 filings. Two bases:</p>
+
+      <ul>
+      <li><strong>Underwritten (U):</strong> the revenue and expenses the lender underwrote at securitization. The year is the year of the trust&rsquo;s first filing that lists the property.</li>
+      <li><strong>Actual (A):</strong> an operating statement the servicer reported later. One row per property and fiscal year end. The statement must cover 11.5 to 12.5 months (about 350 to 380 days). The year is the year the statement ends.</li>
+      </ul>
+
+      <p>The expense ratio is operating expenses over effective gross revenue. Expenses per unit are operating expenses over the property&rsquo;s size: per sq ft for office, retail, industrial and mixed use; per unit for multifamily, self storage and manufactured housing (sites); per room for lodging.</p>
+
+      <h3 id="cleaning">Cleaning</h3>
+
+      <ul>
+      <li>Revenue must be above zero.</li>
+      <li>Zero operating expenses are read as missing.</li>
+      <li>A ratio below 5% or above 100% drops the row.</li>
+      <li>Expenses per unit outside these ranges are set to missing. The row and its ratio stay (decision 0012).</li>
+      </ul>
+
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Table, scrolls sideways">
+      <table class="data-table">
+      <thead><tr>
+      <th scope="col">Type</th>
+      <th scope="col">Low</th>
+      <th scope="col">High</th>
+      </tr></thead><tbody>
+      <tr><td>Office, retail, mixed use</td><td>$0.50 per sq ft</td><td>$60.00 per sq ft</td></tr>
+      <tr><td>Industrial</td><td>$0.20 per sq ft</td><td>$25.00 per sq ft</td></tr>
+      <tr><td>Multifamily</td><td>$1,000 per unit</td><td>$50,000 per unit</td></tr>
+      <tr><td>Self storage</td><td>$100 per unit</td><td>$3,000 per unit</td></tr>
+      <tr><td>Manufactured housing</td><td>$200 per site</td><td>$10,000 per site</td></tr>
+      <tr><td>Lodging</td><td>$3,000 per room</td><td>$150,000 per room</td></tr>
+      </tbody></table></div>
+
+      <ul>
+      <li>A year built before 1800 is read as missing.</li>
+      <li>Defeased properties and properties of loans that ended are left out.</li>
+      <li>For a portfolio loan, sub-properties with their own revenue and expenses are used; otherwise the portfolio total.</li>
+      </ul>
+
+      <p>Version 2026-12 holds 41,373 rows: 23,240 actual and 18,133 underwritten. 2,427 rows have no usable expenses per unit.</p>
+
+      <h3 id="what-the-page-shows">What the page shows</h3>
+
+      <ul>
+      <li><strong>Default window:</strong> the three full years ending with the year before the data was built. For version 2026-12 that is 2023 to 2025. The year menu also offers windows ending in the current year, labeled "to date"; that year&rsquo;s figures will change.</li>
+      <li><strong>Filters:</strong> property type, region, state, size band, basis and the three-year window. The state menu appears once a region is chosen. It lists a state of that region only when the state has 30 or more properties for the other filters.</li>
+      <li><strong>Hidden figures:</strong> fewer than 30 properties hides a figure. The page shows the count and says how to widen.</li>
+      <li><strong>Quartiles:</strong> the 25th, 50th and 75th percentiles use every value in the set. The method is the standard linear one (Hyndman and Fan type 7).</li>
+      <li><strong>Ratio strip:</strong> a fixed scale from 0% to 100%.</li>
+      <li><strong>Expenses per unit strip:</strong> shown only for a single property type. The scale runs from the 2.5th to the 97.5th percentile of the set, so a few extreme filings do not flatten the rest. Dots beyond either end are drawn at the edge, and a note under the chart counts them. Properties with no usable size are left out.</li>
+      <li><strong>Regions:</strong> small multiples of the ratio by Census region, on one scale. Properties with no state, or a state outside the 50 states and DC, count in the nationwide figures only. A note gives their number. In version 2026-12 there are 1,018 such rows (985 with no state, 24 in Puerto Rico, 5 in the Virgin Islands and 4 with foreign codes).</li>
+      </ul>
+
+      <p>The page URL carries the filters only: <code>?type&amp;region&amp;state&amp;size&amp;basis=U|A&amp;years=YYYY-YYYY&amp;v</code>.</p>
+
+      <h2 id="compare-panel">Compare panel</h2>
+
+      <p>The compare panel places one subject property among comparable properties.</p>
+
+      <h3 id="inputs">Inputs</h3>
+
+      <ul>
+      <li>Property type (one of the eight types).</li>
+      <li>State (one of the 50 states or DC).</li>
+      <li>Size in sq ft, units or rooms (optional, a whole number).</li>
+      <li>Annual revenue.</li>
+      <li>Annual operating expenses.</li>
+      </ul>
+
+      <p>Commas and a leading dollar sign are accepted. The basis and the year window come from the page filters.</p>
+
+      <h3 id="checks-on-the-inputs">Checks on the inputs</h3>
+
+      <p>The panel shows a message and plots nothing when:</p>
+
+      <ul>
+      <li>the type or state is missing, or the state is outside the 50 states and DC;</li>
+      <li>revenue is blank, not a number, or zero or less;</li>
+      <li>expenses are blank, not a number, or negative;</li>
+      <li>expenses are more than revenue (a ratio over 100%; exactly 100% is allowed);</li>
+      <li>the ratio is under 5%, because the data drops ratios that low as reporting errors;</li>
+      <li>size is not a number, is zero or less, or is not a whole number.</li>
+      </ul>
+
+      <h3 id="the-comparison-set">The comparison set</h3>
+
+      <p>The set starts with the subject&rsquo;s type and state, its size band and the three years ending with the page&rsquo;s last year, on the page&rsquo;s basis. Until the set has 30 properties, it widens one step at a time, in this order:</p>
+
+      <ol>
+      <li>State to the state&rsquo;s Census region.</li>
+      <li>Size band to all sizes (only if a size was entered).</li>
+      <li>Three years to five years ending in the same year, not before the data&rsquo;s first year.</li>
+      </ol>
+
+      <p>A step that would change nothing is skipped. The basis never widens. Each step taken adds a sentence to the result: "There were too few comparable properties in Texas, so the set was widened to the South." If the set still has fewer than 30 properties after every step, no percentile is given.</p>
+
+      <h3 id="the-percentile">The percentile</h3>
+
+      <p>The percentile is the share of the set at or below the subject, times 100, rounded to a whole number. A subject above every property in the set reads "above every comparable property" (100th). A subject below every one reads "below every comparable property" (0th). Any other result is held to the 1st through 99th, so a tie with the highest or lowest value never reads as an extreme.</p>
+
+      <p>Expenses per unit are ranked only when a size was entered and at least 30 properties in the set have a usable figure. Otherwise the result says how many do.</p>
+
+      <p>The result names its scope: basis, years and the SEC data-through date. While a subject is ranked, the two strips show its comparison set, and the expenses per unit scale is fixed to the set&rsquo;s 2.5th to 97.5th percentile. A subject past either end is drawn at the edge, and the note says so.</p>
+
+      <h3 id="privacy">Privacy</h3>
+
+      <p>The panel says: "Your numbers stay in this browser. Nothing is sent or saved."</p>
+
+      <p>That is enforced in the code:</p>
+
+      <ul>
+      <li>The page loads its data files once, then makes no network request when a subject is entered.</li>
+      <li>The subject is never written to the URL, cookies, local storage or session storage. <code>site/js/compare.js</code> does not touch any of them. Only the page filters go in the URL.</li>
+      <li>The site has no analytics, no third-party scripts, no CDN and no hosted fonts.</li>
+      <li>The tests in <code>site/tests/compare.test.mjs</code> trap storage, cookies, the URL and history while a subject is checked, and scan <code>compare.js</code> and <code>expenses.js</code> for any storage, cookie or network call.</li>
+      </ul>
+
+      <h2 id="coverage-and-limits">Coverage and limits</h2>
+
+      <ul>
+      <li><strong>Securitized loans only.</strong> CMBS loans skew toward larger, more stabilized and more financeable property. Bank, life company, agency and debt fund loans are not included. Loan terms and expenses describe that market, not every property.</li>
+      <li><strong>Definitions vary by servicer.</strong> Revenue, operating expenses, NOI and NCF follow the filing schema, but servicers fill it in their own way. Some include management fees or reserves and some do not.</li>
+      <li><strong>Underwritten figures are a lender&rsquo;s view.</strong> They are set at securitization and are not updated.</li>
+      <li><strong>Size fields are noisy.</strong> Some self storage filings put square feet in the unit field. The per-unit bounds remove the worst cases.</li>
+      <li><strong>Agency loans are out.</strong> Fannie Mae and Freddie Mac multifamily securities are not registered with the SEC and do not file Exhibit 102, so multifamily coverage is thinner than the market.</li>
+      <li><strong>No cap rates.</strong> The site does not publish or derive a capitalization rate (decision 0001).</li>
+      <li><strong>Not an appraisal.</strong> The site reports public data. It does not replace an appraiser&rsquo;s market analysis.</li>
+      </ul>
+
+      <h2 id="sources">Sources</h2>
+
+      <p>All sources are primary publishers. The site does not use FRED, Moody&rsquo;s, ICE BofA or SBA 504 data. Full endpoints and series codes are in <a href="https://github.com/justincgohn/effective-date/blob/main/docs/data-sources.md">docs/data-sources.md</a> in the code repository.</p>
+
+      <div class="table-scroll is-wide" tabindex="0" role="region" aria-label="Table, scrolls sideways">
+      <table class="data-table">
+      <thead><tr>
+      <th scope="col">Publisher</th>
+      <th scope="col">Series</th>
+      <th scope="col">Link</th>
+      <th scope="col">Frequency</th>
+      <th scope="col">Site start</th>
+      <th scope="col">Reuse terms</th>
+      </tr></thead><tbody>
+      <tr><td>Board of Governors of the Federal Reserve System</td><td>H.15 Selected Interest Rates: prime and Treasury constant maturities, 1 to 30 years</td><td><a href="https://www.federalreserve.gov/releases/h15/">federalreserve.gov/releases/h15</a></td><td>Daily</td><td>January 1, 2016</td><td>Public domain unless marked; cite the Board</td></tr>
+      <tr><td>Federal Reserve Bank of New York</td><td>Effective Federal Funds Rate, with target range fields</td><td><a href="https://www.newyorkfed.org/markets/reference-rates/effr">newyorkfed.org/markets/reference-rates/effr</a></td><td>Daily; range on change</td><td>January 4, 2016 (EFFR); December 16, 2008 (range)</td><td>Reuse with attribution under the NY Fed Terms of Use</td></tr>
+      <tr><td>Federal Reserve Bank of New York</td><td>Secured Overnight Financing Rate</td><td><a href="https://www.newyorkfed.org/markets/reference-rates/sofr">newyorkfed.org/markets/reference-rates/sofr</a></td><td>Daily</td><td>April 2, 2018</td><td>Reuse with attribution under the NY Fed Terms of Use</td></tr>
+      <tr><td>Board of Governors of the Federal Reserve System</td><td>Senior Loan Officer Opinion Survey</td><td><a href="https://www.federalreserve.gov/releases/sloos/">federalreserve.gov/releases/sloos</a></td><td>Quarterly</td><td>January 2016 survey</td><td>Public domain unless marked; cite the Board</td></tr>
+      <tr><td>Board of Governors of the Federal Reserve System</td><td>Charge-Off and Delinquency Rates on Loans and Leases at Commercial Banks</td><td><a href="https://www.federalreserve.gov/releases/chargeoff/">federalreserve.gov/releases/chargeoff</a></td><td>Quarterly</td><td>First quarter 2016</td><td>Public domain unless marked; cite the Board</td></tr>
+      <tr><td>U.S. Bureau of Labor Statistics</td><td>Producer Price Index, construction</td><td><a href="https://www.bls.gov/ppi/">bls.gov/ppi</a></td><td>Monthly</td><td>January 2016</td><td>Public domain; cite BLS</td></tr>
+      <tr><td>U.S. Securities and Exchange Commission</td><td>EDGAR Form ABS-EE, Exhibit 102</td><td><a href="https://www.sec.gov/edgar/search/">sec.gov/edgar/search</a></td><td>Monthly filings</td><td>Loans originated from December 2016; expense years from 2015</td><td>Public; SEC access policy</td></tr>
+      </tbody></table></div>
+
+      <p>Every exhibit has a source line in this form: <code>Source: &lt;publisher&gt;, &lt;series&gt;. Data through &lt;Month D, YYYY&gt;.</code></p>
+
+      <h3 id="new-york-fed-notices">New York Fed notices</h3>
+
+      <blockquote><p>The SOFR is subject to the Terms of Use posted at newyorkfed.org. The New York Fed is not responsible for publication of the SOFR by Effective Date, does not sanction or endorse any particular republication, and has no liability for your use.</p></blockquote>
+
+      <blockquote><p>The EFFR is subject to the Terms of Use posted at newyorkfed.org. The New York Fed is not responsible for publication of the EFFR by Effective Date, does not sanction or endorse any particular republication, and has no liability for your use.</p></blockquote>
+
+      <h2 id="fixed-settings">Fixed settings</h2>
+
+      <p>These settings were fixed in the plan and are the ones the code uses.</p>
+
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Table, scrolls sideways">
+      <table class="data-table">
+      <thead><tr>
+      <th scope="col">Item</th>
+      <th scope="col">Setting</th>
+      </tr></thead><tbody>
+      <tr><td>Loan-term window</td><td>Trailing three origination months ending on the chosen month</td></tr>
+      <tr><td>Thin sample</td><td>Loan terms: fewer than 10 loans shows the count and "Thin sample". Expenses: fewer than 30 properties hides the figure. Compare: widens until at least 30</td></tr>
+      <tr><td>Size bands, sq ft</td><td>under 25,000; 25,000 to 49,999; 50,000 to 99,999; 100,000 to 249,999; 250,000 and over</td></tr>
+      <tr><td>Size bands, units</td><td>under 50; 50 to 99; 100 to 249; 250 and over</td></tr>
+      <tr><td>Size bands, rooms</td><td>under 100; 100 to 199; 200 and over</td></tr>
+      <tr><td>Year-built bands</td><td>before 1980; 1980 to 1999; 2000 to 2009; 2010 and later</td></tr>
+      <tr><td>Regions</td><td>Census regions: Northeast, Midwest, South, West. A state is shown only where it has 30 or more properties</td></tr>
+      <tr><td>Spread tenor</td><td>Straight-line interpolation of the H.15 curve (1, 2, 3, 5, 7, 10, 20, 30 years) at the loan term, on the origination date or the prior business day, in basis points</td></tr>
+      <tr><td>Whole-loan amount</td><td>Decision 0009</td></tr>
+      <tr><td>Filing sampling</td><td>Decision 0010</td></tr>
+      <tr><td>Publishing</td><td>GitHub Actions deploys <code>site/</code> to Pages (decision 0008)</td></tr>
+      <tr><td>Fonts</td><td>Source Serif 4 and IBM Plex Sans, SIL Open Font License 1.1, self-hosted</td></tr>
+      <tr><td>Palette</td><td>Paper #F6F1E7, ink #1B1A17, muted ink #5E5A52, rule #D9D1C2, accent #9C2F1F, compare #2F5D7C. Dark: paper #16150F, ink #ECE6D8</td></tr>
+      </tbody></table></div>
+
+      <p>Census regions by state:</p>
+
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Table, scrolls sideways">
+      <table class="data-table">
+      <thead><tr>
+      <th scope="col">Region</th>
+      <th scope="col">States</th>
+      </tr></thead><tbody>
+      <tr><td>Northeast</td><td>CT, ME, MA, NH, RI, VT, NJ, NY, PA</td></tr>
+      <tr><td>Midwest</td><td>IL, IN, MI, OH, WI, IA, KS, MN, MO, NE, ND, SD</td></tr>
+      <tr><td>South</td><td>DE, DC, FL, GA, MD, NC, SC, VA, WV, AL, KY, MS, TN, AR, LA, OK, TX</td></tr>
+      <tr><td>West</td><td>AZ, CO, ID, MT, NV, NM, UT, WY, AK, CA, HI, OR, WA</td></tr>
+      </tbody></table></div>
+
+      <p>Project rules that bind every page and file:</p>
+
+      <ul>
+      <li>Public data only. No secrets or keys in the repository. No paid services.</li>
+      <li>Every request sends the User-Agent <code>CRE-data-research-script research@example.org</code>. SEC requests run at 5 per second, under the SEC limit of 10.</li>
+      <li>Primary publishers only. No FRED, Moody&rsquo;s, ICE BofA or SBA 504.</li>
+      <li>No cap rate anywhere: no field, no chart, no derived value.</li>
+      <li>Byline: Justin C Gohn CRE MAI, linked to <a href="https://justingohn.com">https://justingohn.com</a>. No sales call to action, and no firm named.</li>
+      <li>The compare note reads exactly: "Your numbers stay in this browser. Nothing is sent or saved."</li>
+      <li>No analytics, third-party scripts, CDN or hosted fonts. Fonts and D3 are in <code>site/vendor/</code>.</li>
+      <li>No names, addresses, ZIP codes, CIKs, trust names or loan identifiers in any published data file. The pipeline refuses to write a file holding a key named <code>cik</code>, <code>accession</code>, <code>zip</code>, <code>name</code>, <code>address</code> or <code>asset_number</code>.</li>
+      <li>Every displayed number has a source line beneath its chart or table.</li>
+      <li>Dates run from December 2016 to the latest month with data, at month-end resolution.</li>
+      <li>Property types and URL slugs: <code>all</code>, <code>office</code>, <code>retail</code>, <code>industrial</code>, <code>multifamily</code>, <code>lodging</code>, <code>mixed-use</code>, <code>self-storage</code>, <code>manufactured-housing</code>.</li>
+      <li>Data versions are frozen. The latest two loan months are labeled Preliminary.</li>
+      <li>Raw downloads are cached outside the repository and never committed.</li>
+      <li>Plain literal words, short sentences, no em dashes.</li>
+      </ul>
+
+      <h2 id="checks">Checks</h2>
+
+      <h3 id="version-2026-12-loan-window-note-rate-2026-12-13">Version 2026-12, loan window note rate (2026-12-13)</h3>
+
+      <p>Cell: industrial, trailing three-month window ending June 2020. The published window has two loans.</p>
+
+      <div class="table-scroll is-wide" tabindex="0" role="region" aria-label="Table, scrolls sideways">
+      <table class="data-table">
+      <thead><tr>
+      <th scope="col">Loan</th>
+      <th scope="col">Raw XML rate</th>
+      <th scope="col">Cleaned rate</th>
+      <th scope="col">Original amount</th>
+      <th scope="col">Implied whole amount</th>
+      </tr></thead><tbody>
+      <tr><td>First</td><td>0.04040000</td><td>4.04%</td><td>$6,630,000</td><td>$6,625,621</td></tr>
+      <tr><td>Second</td><td>0.04657700</td><td>4.6577%</td><td>$8,250,000</td><td>$8,258,852</td></tr>
+      </tbody></table></div>
+
+      <p>The raw rates were read straight from each filing&rsquo;s <code>exh_102.xml</code> with a throwaway script, not through the pipeline&rsquo;s parser. The trust and filing numbers are in <code>docs/methodology.md</code> in the code repository; the site does not publish them.</p>
+
+      <p>Weighted by implied whole amount: (4.04 &times; 6,625,621 + 4.6577 &times; 8,258,852) / 14,884,473 = 4.3827%.</p>
+
+      <p>Published <code>rate_w</code>: 4.382739. Match.</p>
+
+      <p>The implied amounts sit within 0.1% of the original loan amounts, as they should for loans with no pari passu notes elsewhere.</p>
+
+      <h3 id="version-2026-12-expense-cell-median-2026-12-13">Version 2026-12, expense cell median (2026-12-13)</h3>
+
+      <p>Cell: office, Texas, actual statements (basis A), fiscal year ending 2023.</p>
+
+      <p>A throwaway script rebuilt the cell from the stored property statements: one record per property and year-end, a statement period of 350 to 380 days, revenue above zero, and an expense ratio from 0.05 to 1.00.</p>
+
+      <ul>
+      <li>Rows: 18 by hand, 18 in <code>expenses.json</code>.</li>
+      <li>Median expense ratio: 0.457063 by hand, 0.45705 from the published rows.</li>
+      </ul>
+
+      <p>The difference is in the fifth decimal. <code>expenses.json</code> stores each ratio rounded to four places. The page shows the ratio to one decimal of a percent (45.7%), so the two match to the displayed precision.</p>
+
+      <p>Expenses per sq ft, unit, site or room outside a plausible range for the property type are set to missing; the row and its ratio are kept. See decision 0012.</p>
+
+      <h3 id="what-the-first-hand-check-and-review-caught">What the first hand check and review caught</h3>
+
+      <p>The first build of version 2026-12 failed the hand check. Two faults were found and fixed before the version was published.</p>
+
+      <ol>
+      <li><strong>Note rate scale.</strong> Filers write the same rate three ways: 3.456 (percent), 0.03456 (decimal) and 0.0003456 (decimal divided by 100). The pipeline scaled only the first two. The third read as 0.03456%, which made implied whole-loan amounts 100 times too large. 599 of 122,717 stored loan rows were rescaled and 15 set to missing (rates of zero or outside 0.5% to 25%). See decision 0011.</li>
+      <li><strong>Pari passu matching.</strong> Each trust holding a note in a portfolio loan can list a different first property, so matching on the first property&rsquo;s ZIP code missed them. The same loan was counted once per trust. Loans now also match on origination date, note rate and underwritten NCF to the dollar. Unique loans fell from 19,368 to 16,059. See decision 0011.</li>
+      </ol>
+
+      <p>A code review then found that matching on trust and asset number alone chained unrelated loans together, because some trusts reuse an asset number for a different loan in a later filing. That key now also needs the same note rate. Both checks above were re-run after this fix with the same results.</p>
+
+      <p>A third rule came from the same review: an implied whole-loan amount below 98% of the notes the trusts hold is treated as a bad input, and the note sum is used. See decision 0009.</p>
+
+      <p>After the fixes, the all-types series shows the pandemic gap (25 loans in the window ending June 2020), the rise in rates through 2022 to a peak of 7.40% in the window ending October 2023, and no negative spreads.</p>
+
+      <h2 id="design">Design</h2>
+
+      <h3 id="type">Type</h3>
+
+      <p>Body text and headings use Source Serif 4. Labels, tables, chart axes and source lines use IBM Plex Sans. Both are self-hosted WOFF2 files under <code>site/vendor/fonts/</code>, licensed under the SIL Open Font License 1.1. No font host is used. Numbers use tabular figures so columns line up.</p>
+
+      <h3 id="colors">Colors</h3>
+
+      <p>The site has six color tokens: paper, ink, muted ink, rule, accent and compare. A seventh, faint ink, is used only for de-emphasized chart marks. Accent marks the subject series. Compare marks a reader&rsquo;s own numbers or a second series.</p>
+
+      <p>Contrast was computed with the WCAG 2.1 relative luminance formula. The target is 4.5:1 for text and 3:1 for chart marks.</p>
+
+      <p>Light mode, paper #F6F1E7:</p>
+
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Table, scrolls sideways">
+      <table class="data-table">
+      <thead><tr>
+      <th scope="col">Token</th>
+      <th scope="col">Value</th>
+      <th scope="col">Contrast on paper</th>
+      <th scope="col">Use</th>
+      </tr></thead><tbody>
+      <tr><td>ink</td><td>#1B1A17</td><td>15.46:1</td><td>Text, rules</td></tr>
+      <tr><td>muted</td><td>#5E5A52</td><td>6.10:1</td><td>Deks, source lines, axes</td></tr>
+      <tr><td>accent</td><td>#9C2F1F</td><td>6.57:1</td><td>Subject series, labels</td></tr>
+      <tr><td>compare</td><td>#2F5D7C</td><td>6.26:1</td><td>Second series</td></tr>
+      <tr><td>faint</td><td>#8A8478</td><td>3.30:1</td><td>De-emphasized chart marks only</td></tr>
+      <tr><td>rule</td><td>#D9D1C2</td><td>1.35:1</td><td>Hairlines and grid lines only</td></tr>
+      </tbody></table></div>
+
+      <p>Dark mode, paper #16150F:</p>
+
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Table, scrolls sideways">
+      <table class="data-table">
+      <thead><tr>
+      <th scope="col">Token</th>
+      <th scope="col">Value</th>
+      <th scope="col">Contrast on paper</th>
+      <th scope="col">Use</th>
+      </tr></thead><tbody>
+      <tr><td>ink</td><td>#ECE6D8</td><td>14.70:1</td><td>Text, rules</td></tr>
+      <tr><td>muted</td><td>#A8A193</td><td>7.13:1</td><td>Deks, source lines, axes</td></tr>
+      <tr><td>accent</td><td>#E07A62</td><td>6.21:1</td><td>Subject series, labels</td></tr>
+      <tr><td>compare</td><td>#86AECB</td><td>7.78:1</td><td>Second series</td></tr>
+      <tr><td>faint</td><td>#7A7468</td><td>3.94:1</td><td>De-emphasized chart marks only</td></tr>
+      <tr><td>rule</td><td>#3A372E</td><td>1.54:1</td><td>Hairlines and grid lines only</td></tr>
+      </tbody></table></div>
+
+      <p>All text colors pass AA. Accent, compare and faint pass 3:1 for chart marks. Faint is never used for text. Rule is decoration, so it has no contrast target.</p>
+
+      <h3 id="color-vision">Color vision</h3>
+
+      <p>Accent and compare have close to the same lightness, so they are told apart by hue: red against blue. That pair holds up under the three common color vision differences. The check simulated each one with the Machado (2009) matrices and measured the CIELAB difference between the two colors. A difference above about 20 is easy to see.</p>
+
+      <div class="table-scroll is-wide" tabindex="0" role="region" aria-label="Table, scrolls sideways">
+      <table class="data-table">
+      <thead><tr>
+      <th scope="col">Pair</th>
+      <th scope="col">Mode</th>
+      <th scope="col">Normal</th>
+      <th scope="col">Protan</th>
+      <th scope="col">Deutan</th>
+      <th scope="col">Tritan</th>
+      </tr></thead><tbody>
+      <tr><td>Accent and compare</td><td>Light</td><td>76</td><td>48</td><td>63</td><td>91</td></tr>
+      <tr><td>Accent and compare</td><td>Dark</td><td>67</td><td>43</td><td>55</td><td>81</td></tr>
+      <tr><td>Accent and faint</td><td>Light</td><td>56</td><td>32</td><td>35</td><td>64</td></tr>
+      <tr><td>Accent and faint</td><td>Dark</td><td>46</td><td>18</td><td>31</td><td>55</td></tr>
+      </tbody></table></div>
+
+      <p>Accent and faint in dark mode under protan is the weakest case at 18. Charts draw faint marks thinner than accent marks, so the two also differ in weight.</p>
+
+      <h3 id="print">Print</h3>
+
+      <p>The print stylesheet sets letter paper with 0.6 inch margins. It hides the navigation and all controls. It keeps every exhibit&rsquo;s source line and the byline, and it prints the byline&rsquo;s web address. It forces the light colors on white paper, even when the screen is in dark mode, so print contrast is at least as high as the light mode figures above.</p>
+      </div>
     </main>
 
     <footer class="site-footer">

@@ -23,6 +23,12 @@ Subject numbers typed into the compare panel stay in the browser. Nothing is sen
 - `pipeline/` is the Python data pipeline. It runs offline on the owner's Mac.
 - `docs/` holds the spec, the plan, decision records and data documentation.
 
+## Documentation
+
+- [docs/methodology.md](docs/methodology.md): how every figure is built, the dating rules, the expense and compare rules, coverage limits, sources and the hand checks. The site's methodology page carries the same text.
+- [docs/data-dictionary.md](docs/data-dictionary.md): every published data file and field, with units and formulas.
+- [docs/data-sources.md](docs/data-sources.md): every endpoint, series code, first date and reuse term.
+
 ## Run the tests
 
 ```

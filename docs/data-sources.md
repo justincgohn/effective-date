@@ -58,7 +58,7 @@ Citation text:
 
 ### Federal Reserve Board, Senior Loan Officer Opinion Survey (source key `sloos`)
 
-Endpoint: `https://www.federalreserve.gov/releases/sloos/data/FRB_SLOOS_xml.zip` (release page: https://www.federalreserve.gov/releases/sloos/). Frequency: quarterly. The unit is net percent of banks. Dates are the quarter-end dates the Board publishes. First date for all six rows: 2013-12-31.
+Endpoint: `https://www.federalreserve.gov/releases/sloos/data/FRB_SLOOS_xml.zip` (release page: https://www.federalreserve.gov/releases/sloos/). Frequency: quarterly. The unit is net percent of banks. The Board stamps each survey with its quarter end. The pipeline redates it to the last day of the survey month, the first month of the quarter (January, April, July or October), so a fourth-quarter survey stamped 2026-12-31 is stored as 2026-10-31. Publisher first date for all six rows: 2013-12-31 (stored as 2013-10-31).
 
 | Key | Series code | Description |
 |---|---|---|
@@ -88,7 +88,7 @@ Citation text: `Source: Board of Governors of the Federal Reserve System, Charge
 
 ### Bureau of Labor Statistics, Producer Price Index (source key `ppi`)
 
-Endpoint: POST `https://api.bls.gov/publicAPI/v1/timeseries/data/` with a JSON body `{"seriesid": [...], "startyear": "...", "endyear": "..."}`. A GET ignores the year range. Version 1 needs no key, allows 10 years per request and 25 queries a day, so the pipeline makes two posts (2016 to last year, then this year) and reuses a day-old copy. Frequency: monthly. The pipeline drops `M13` annual average rows. Dates are the first day of the month.
+Endpoint: POST `https://api.bls.gov/publicAPI/v1/timeseries/data/` with a JSON body `{"seriesid": [...], "startyear": "...", "endyear": "..."}`. A GET ignores the year range. Version 1 needs no key, allows 10 years per request and 25 queries a day, so the pipeline makes two posts (2016 to last year, then this year) and reuses a day-old copy. Frequency: monthly. The pipeline drops `M13` annual average rows. Each month is dated to its last day, so October 2026 is stored as 2026-10-31.
 
 | Key | Series code | Description | First month |
 |---|---|---|---|
