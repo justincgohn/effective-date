@@ -10,7 +10,7 @@ from pathlib import Path
 
 from ed import config, version
 from ed.rates import bls, chgdel, h15, nyfed, sloos
-from ed.sec import dedupe, expenses, loans, sync
+from ed.sec import dedupe, expenses, loans, sanity, sync
 from ed.sources import SOURCES
 from ed.store import Store
 
@@ -72,7 +72,10 @@ def build_sec(rates: dict, store: Store, log) -> tuple[dict[str, dict], str | No
     months = _months(start, max(seen)) if seen else []
     expense_rows = expenses.rows(unique, stmts)
     log(f"Loan months: {len(months)}; expense rows: {len(expense_rows)}")
-    return ({"loans": loans.aggregate(enriched, months),
+    loan_payload = loans.aggregate(enriched, months)
+    sanity.check(raw_loans, enriched, loan_payload)
+    log("Sanity check passed")
+    return ({"loans": loan_payload,
              "expenses": expenses.columnar(expense_rows)}, last_filed)
 
 

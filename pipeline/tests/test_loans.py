@@ -179,3 +179,20 @@ def test_floor_skipped_when_note_sum_missing_or_zero():
     for notes in (None, 0.0):
         out = loans.enrich(loan(note_rate=5.0, note_amount_sum=notes), CURVE)
         assert out["ltv_basis"] == "implied"
+
+
+def test_implied_amount_above_value_falls_back_to_notes():
+    # NCF 1,000,000 over DSCR 0.02 at 5% implies $1 billion against a
+    # $20 million value: a bad DSCR, so the note sum stands in.
+    props = [dict(loan()["props"][0], dscr_ncf_sec=0.02)]
+    out = loans.enrich(loan(note_rate=5.0, props=props), CURVE)
+    assert out["whole_amount"] == 8_000_000.0
+    assert out["ltv_basis"] == "notes"
+    assert out["ltv"] == pytest.approx(0.4)
+
+
+def test_implied_amount_kept_without_a_value():
+    props = [dict(loan()["props"][0], value_sec=None)]
+    out = loans.enrich(loan(note_rate=5.0, props=props), CURVE)
+    assert out["whole_amount"] == pytest.approx(10_000_000.0)
+    assert out["ltv_basis"] == "implied"

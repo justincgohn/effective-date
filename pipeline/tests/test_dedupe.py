@@ -286,3 +286,87 @@ def test_ncf_key_none_for_missing_or_nonpositive_ncf():
 def test_asset_key_none_without_asset_number():
     assert dedupe.asset_key(loan(asset=None)) is None
     assert dedupe.asset_key(loan(asset="")) is None
+
+
+def _deal_rows(trust, filed, assets, amount=10e6, **kw):
+    """One filing's loan rows, one per asset number, each its own loan."""
+    return [loan(trust, filed=filed, asset=str(a), amount=amount + a * 1e6,
+                 origination_date=f"2025-0{1 + a % 9}-1{a % 10}", **kw)
+            for a in assets]
+
+
+def test_deal_keys_moves_a_misfiled_filing_to_its_deal():
+    # Trust A files its six loans every year. Trust B files its own six
+    # loans, except one year when its filing carries A's rows.
+    a = [r for f in ("2021-07-28", "2021-12-29", "2022-12-29")
+         for r in _deal_rows("1000010", f, range(1, 7))]
+    b = [r for f in ("2022-01-24", "2022-12-29")
+         for r in _deal_rows("1000020", f, range(11, 17))]
+    misfiled = _deal_rows("1000020", "2023-12-28", range(1, 7))
+    deals = dedupe.deal_keys(a + b + misfiled)
+    assert deals[("1000020", "2023-12-28")] == "1000010"
+    assert deals[("1000020", "2022-12-29")] == "1000020"
+    assert deals[("1000010", "2021-07-28")] == "1000010"
+
+
+def test_deal_keys_depositor_filing_two_deals_does_not_join_them():
+    a = [r for f in ("2020-06-09", "2020-12-30")
+         for r in _deal_rows("1000030", f, range(1, 7))]
+    b = [r for f in ("2023-09-11", "2023-12-26")
+         for r in _deal_rows("1000040", f, range(21, 27))]
+    depositor = (_deal_rows("1000005", "2020-06-09", range(1, 7))
+                 + _deal_rows("1000005", "2023-09-11", range(21, 27)))
+    deals = dedupe.deal_keys(a + b + depositor)
+    assert deals[("1000005", "2020-06-09")] == "1000030"
+    assert deals[("1000005", "2023-09-11")] == "1000040"
+    assert deals[("1000030", "2020-12-30")] == "1000030"
+    assert deals[("1000040", "2023-12-26")] == "1000040"
+
+
+def test_deal_keys_few_shared_rows_do_not_join():
+    # Fewer than MIN_SHARED identical rows is chance, not one deal.
+    a = _deal_rows("100", "2021-01-10", range(1, 11))
+    b = (_deal_rows("200", "2021-02-10", range(1, dedupe.MIN_SHARED))
+         + _deal_rows("200", "2021-02-10", range(31, 41)))
+    deals = dedupe.deal_keys(a + b)
+    assert deals[("200", "2021-02-10")] == "200"
+
+
+def test_deal_keys_minority_overlap_does_not_join():
+    # Six rows match, but they are under half of each filing's rows.
+    a = _deal_rows("100", "2021-01-10", range(1, 21))
+    b = _deal_rows("200", "2021-02-10", list(range(1, 7)) + list(range(31, 45)))
+    deals = dedupe.deal_keys(a + b)
+    assert deals[("200", "2021-02-10")] == "200"
+
+
+def test_deal_keys_tie_goes_to_larger_cik():
+    a = _deal_rows("1000001", "2023-02-01", range(1, 7))
+    b = _deal_rows("1000002", "2023-02-01", range(1, 7))
+    deals = dedupe.deal_keys(a + b)
+    assert set(deals.values()) == {"1000002"}
+
+
+def test_deal_filed_under_two_ciks_counts_each_note_once():
+    # The old code added one note amount per CIK, so each loan here had a
+    # note sum of twice its amount and showed trusts == 2.
+    a = _deal_rows("1000050", "2021-09-20", range(1, 7))
+    misfiled = _deal_rows("1000060", "2024-12-31", range(1, 7))
+    props = [prop(r["trust"], filed=r["filed"], asset=r["asset_number"],
+                  zip=f"7738{r['asset_number']}") for r in a + misfiled]
+    out = dedupe.unique_loans(a + misfiled, props)
+    assert len(out) == 6
+    by_asset = {u["asset_number"]: u for u in out}
+    for asset in range(1, 7):
+        u = by_asset[str(asset)]
+        assert u["note_amount_sum"] == 10e6 + asset * 1e6
+        assert u["trusts"] == 1
+
+
+def test_statement_in_a_misfiled_filing_counts_once_without_full_key():
+    a = _deal_rows("1000050", "2021-09-20", range(1, 7))
+    misfiled = _deal_rows("1000060", "2024-12-31", range(1, 7))
+    props = [prop(r["trust"], filed=r["filed"], asset=r["asset_number"],
+                  zip=f"7738{r['asset_number']}", year_built=None,
+                  fin_end="2021-06-30") for r in a + misfiled]
+    assert len(dedupe.statements(props, a + misfiled)) == 6

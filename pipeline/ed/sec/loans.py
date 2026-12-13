@@ -93,11 +93,19 @@ def _total(own: dict | None, subs: list[dict], props: list[dict], key: str) -> f
 FLOOR = 0.98
 
 
-def _whole_amount(loan: dict, own: dict | None) -> tuple[float | None, str]:
-    """Decision 0009: implied from NCF, DSCR, rate and amortization."""
+def _whole_amount(loan: dict, own: dict | None,
+                  value: float | None = None) -> tuple[float | None, str]:
+    """Decision 0009: implied from NCF, DSCR, rate and amortization.
+
+    The note sum stands in when the implied amount is missing, below the
+    floor, or above the appraised value (a securitized loan is not larger
+    than its collateral, so that is a bad DSCR or NCF, often off by 100x).
+    """
     notes = loan.get("note_amount_sum")
     implied = _implied(loan, own)
     if implied is None or (notes and implied < FLOOR * notes):
+        return notes, "notes"
+    if notes and value and implied > value:
         return notes, "notes"
     return implied, "implied"
 
@@ -140,14 +148,14 @@ def enrich(loan: dict, curve_series: dict) -> dict:
             spread = round((rate - tsy) * 100, 1)
     out["spread_bp"] = spread
 
-    whole, basis = _whole_amount(loan, own)
-    out["whole_amount"] = whole
-    out["ltv_basis"] = basis
-
     # Collateral totals: prop_seq 1 when it is the portfolio total (or the
     # only property), otherwise the sum of every property.
     value = _total(own, subs, props, "value_sec")
     noi = _total(own, subs, props, "noi_sec")
+
+    whole, basis = _whole_amount(loan, own, value)
+    out["whole_amount"] = whole
+    out["ltv_basis"] = basis
     ltv = whole / value if whole and value else None
     dy = noi / whole if whole and noi is not None else None
     if (ltv is not None and ltv > MAX_LTV) or (dy is not None and dy > MAX_DEBT_YIELD):

@@ -25,11 +25,11 @@ Loan matching, in `dedupe.unique_loans`: rows are one loan when they share any o
 
 1. The existing key: origination date, maturity, note rate and the first property's ZIP.
 2. Origination date, note rate and the first property's underwritten NCF rounded to the dollar. Maturity is left out because some filers report the fully extended date.
-3. The same trust, asset number and note rate (two decimals). The rate is needed because some trusts reuse an asset number for a different loan in a later filing (640 of 19,275 trust and asset pairs carry more than one origination date). Without it, one reused number chained seven unrelated loans into one.
+3. The same trust (the same deal since decision 0013), asset number and note rate (two decimals). The rate is needed because some trusts reuse an asset number for a different loan in a later filing (640 of 19,275 trust and asset pairs carry more than one origination date). Without it, one reused number chained seven unrelated loans into one.
 
 ## Consequences
 
 - Unique loans fell from 19,368 in the first build of version 2026-12. The count after the fix is in the changelog.
-- The note sum keeps one amount per trust. A trust can list a note and its parts under separate asset numbers (for example, a $41M note listed beside its $36M and $5M parts), so summing every asset number would double count. A trust holding two separate notes of one loan is undercounted; the 98% floor does not catch that case.
+- The note sum keeps one amount per trust. Since decision 0013 this is one amount per deal, so a deal filed under two CIKs is not counted twice. A trust can list a note and its parts under separate asset numbers (for example, a $41M note listed beside its $36M and $5M parts), so summing every asset number would double count. A trust holding two separate notes of one loan is undercounted; the 98% floor does not catch that case.
 - Two unrelated loans with the same origination date, rate and NCF to the dollar would merge. That is unlikely enough to accept.
 - A loan whose filers disagree on rate or NCF still splits. The 98% floor in decision 0009 limits what such a split can do to LTV.

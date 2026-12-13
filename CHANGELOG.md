@@ -13,3 +13,5 @@ Dated entries for each release and each data refresh.
 - Pari passu loans also match on origination date, note rate and underwritten NCF. Matching on trust and asset number now also needs the same note rate (decision 0011).
 - An implied whole-loan amount below 98% of the note sum falls back to the note sum (decision 0009).
 - Hand checks of one loan window and one expense cell recorded in `docs/methodology.md`.
+- Version 2026-12 rebuilt in place before publication. Deals filed under two CIKs are grouped into one deal by the loans their filings share, so each note counts once in the note sum: 389 CIKs make 385 deals. An implied whole-loan amount above the appraised value falls back to the note sum. Unique loans 16,033 (was 16,059). Loans above 100% LTV 71 (was 478). 518 of 1,210 type-month windows changed; 428 shown windows moved by more than 0.05 point of LTV. All types, window ending March 2019: 55.8% LTV (was 73.1%). Decision 0013.
+- Every build now runs a sanity check on the loan data and stops on a shown window above 100% LTV, more than 1% of loans above 100% LTV, or two deal keys sharing 10 or more loans (decision 0013).

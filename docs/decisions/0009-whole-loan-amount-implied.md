@@ -15,6 +15,9 @@ Imply the amount from underwritten net cash flow (NCF), debt service coverage ra
 - Fallback when an input is missing: the sum of the note amounts in the pari passu group.
 
 - Floor (added 2026-12-13): when the implied amount is below 98% of the note sum, use the note sum. A whole loan cannot be smaller than the notes the trusts hold, so a lower figure means a stale NCF or DSCR. When the note sum is missing or zero, the implied amount stands.
+- Ceiling (added 2026-12-13): when the implied amount is above the appraised value, use the note sum. A whole loan larger than the property's value means a bad NCF or DSCR. When there is no value or no note sum, the implied amount stands. See decision 0013.
+
+The floor only works when each note is counted once. A deal filed under two CIKs doubled the note sum, and the floor then threw out correct implied amounts. Decision 0013 fixes that.
 
 Each loan carries a flag, `ltv_basis`, set to `implied` or `notes`.
 
