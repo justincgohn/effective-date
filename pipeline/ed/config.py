@@ -86,6 +86,7 @@ MIN_PROPS = 30
 # files stay small. The loan window starts December 2016; the earlier months
 # give the spread calculation a prior business day to read.
 SERIES_START = "2016-01-01"
+LOAN_START = "2016-12"  # first origination month in loans.json
 SOFR_START = "2018-04-02"
 # The Fed first published the target range on this date.
 TARGET_START = "2008-12-16"

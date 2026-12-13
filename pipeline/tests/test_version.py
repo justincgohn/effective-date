@@ -82,3 +82,15 @@ def test_diff_reports_new_loans_and_latest_dates(tmp_path):
 def test_diff_with_no_prior_version(tmp_path):
     new = version.write("2026-12", _payloads(), tmp_path)
     assert "First version" in version.diff(None, new)
+
+
+def test_write_rejects_identifier_keys_in_any_case(tmp_path):
+    bad = _payloads()
+    bad["expenses"]["columns"]["ZIP"] = []
+    with pytest.raises(ValueError, match="ZIP"):
+        version.write("2026-12", bad, tmp_path)
+
+
+def test_last_date_skips_trailing_no_value_days():
+    assert version.last_date({"dates": ["a", "b", "c"], "values": [1.0, None, None]}) == "a"
+    assert version.last_date({"dates": [], "values": []}) is None

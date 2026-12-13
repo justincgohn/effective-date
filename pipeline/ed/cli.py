@@ -21,9 +21,7 @@ RATE_FILES = ("rates", "target", "sloos", "chgdel", "ppi")
 SEC_FILES = ("loans", "expenses")
 
 
-def _last(series: dict) -> str | None:
-    dates = series.get("dates") or []
-    return dates[-1] if dates else None
+_last = version.last_date
 
 
 def _latest_through(payloads: dict, stem: str) -> str | None:
@@ -67,7 +65,7 @@ def build_sec(rates: dict, store: Store, log) -> tuple[dict[str, dict], str | No
 
     curve = {k: v for k, v in rates.items() if k.startswith("ust_")}
     enriched = [loans.enrich(u, curve) for u in unique]
-    start = config.SERIES_START[:7]
+    start = config.LOAN_START
     end = (last_filed or start)[:7]
     seen = [r["origination_date"][:7] for r in enriched
             if r.get("origination_date") and start <= r["origination_date"][:7] <= end]
@@ -93,6 +91,9 @@ def refresh(args, log=print) -> Path:
     if (version.versions_dir(site_dir) / ver).exists():
         raise SystemExit(f"Version {ver} already exists. Versions are never rewritten.")
     previous = version.existing(site_dir)
+    if previous and ver < previous[0]:
+        raise SystemExit(f"Version {ver} is older than the latest, {previous[0]}. "
+                         "New versions must come after it.")
     old_manifest = {}
 
     if args.sec_only:
@@ -104,7 +105,11 @@ def refresh(args, log=print) -> Path:
         payloads.update(sec_payloads)
         sec_through = old_manifest.get("data_through", {}).get("sec")
     else:
-        sec_payloads, sec_through = build_sec(payloads["rates"], Store(), log)
+        store = Store()
+        try:
+            sec_payloads, sec_through = build_sec(payloads["rates"], store, log)
+        finally:
+            store.close()
         payloads.update(sec_payloads)
 
     rates = payloads["rates"]
@@ -112,6 +117,8 @@ def refresh(args, log=print) -> Path:
     data_through = {
         "h15": _last(rates["ust_10y"]),
         "sofr": _last(rates["sofr"]),
+        # The target range comes from the EFFR rows, so it is current
+        # through the last EFFR day with a value.
         "target": _last(rates["effr"]) if changes else None,
         "sloos": _latest_through(payloads, "sloos"),
         "chgdel": _latest_through(payloads, "chgdel"),

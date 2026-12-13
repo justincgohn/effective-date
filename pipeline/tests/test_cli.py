@@ -61,3 +61,34 @@ def test_rates_only_reuses_latest_sec_files(tmp_path, monkeypatch, stub_rates):
 def test_sec_only_needs_an_earlier_version(tmp_path):
     with pytest.raises(SystemExit):
         cli.refresh(_args(tmp_path, sec_only=True), log=lambda _: None)
+
+
+def test_citations_match_data_sources_doc():
+    from ed.sources import SOURCES
+    for key, src in SOURCES.items():
+        assert src["citation"].endswith("Data through <Month D, YYYY>."), key
+        assert src["citation"].startswith("Source: "), key
+
+
+def test_refresh_refuses_version_older_than_latest(tmp_path, monkeypatch, stub_rates):
+    monkeypatch.setattr(cli, "Store", lambda: Store(tmp_path / "s.sqlite"))
+    cli.refresh(_args(tmp_path), log=lambda _: None)
+    with pytest.raises(SystemExit, match="older"):
+        cli.refresh(_args(tmp_path, version="2026-11"), log=lambda _: None)
+
+
+def test_data_through_ignores_trailing_null(tmp_path, monkeypatch, stub_rates):
+    monkeypatch.setattr(cli, "Store", lambda: Store(tmp_path / "s.sqlite"))
+    monkeypatch.setattr(cli.sloos, "fetch", lambda: {
+        "std_nonres": _series(["2026-06-30", "2026-09-30"], [5.0, None], "sloos")})
+    folder = cli.refresh(_args(tmp_path), log=lambda _: None)
+    manifest = json.loads((folder / "manifest.json").read_text())
+    assert manifest["data_through"]["sloos"] == "2026-06-30"
+
+
+def test_sec_only_reuses_latest_rate_files(tmp_path, monkeypatch, stub_rates):
+    monkeypatch.setattr(cli, "Store", lambda: Store(tmp_path / "s.sqlite"))
+    first = cli.refresh(_args(tmp_path, version="2026-11"), log=lambda _: None)
+    monkeypatch.setattr(cli.h15, "fetch", lambda: (_ for _ in ()).throw(AssertionError("fetched")))
+    second = cli.refresh(_args(tmp_path, sec_only=True), log=lambda _: None)
+    assert (first / "rates.json").read_text() == (second / "rates.json").read_text()

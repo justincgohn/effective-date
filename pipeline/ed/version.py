@@ -37,7 +37,7 @@ def existing(site_dir: Path) -> list[str]:
 def _banned(obj, path="") -> str | None:
     if isinstance(obj, dict):
         for key, value in obj.items():
-            if key in BANNED_KEYS:
+            if str(key).lower() in BANNED_KEYS:
                 return f"{path}/{key}"
             found = _banned(value, f"{path}/{key}")
             if found:
@@ -100,12 +100,17 @@ def _loan_count(loans: dict) -> int:
     return sum((cell.get("month") or {}).get("n") or 0 for cell in months.values())
 
 
+def last_date(series: dict) -> str | None:
+    """Last date that carries a value; trailing no-value days do not count."""
+    pairs = zip(reversed(series.get("dates") or []), reversed(series.get("values") or []))
+    return next((d for d, v in pairs if v is not None), None)
+
+
 def _latest_dates(folder: Path) -> dict[str, str | None]:
     out = {}
     for stem in SERIES_FILES:
         for key, series in _load(folder, stem).items():
-            dates = series.get("dates") or []
-            out[key] = dates[-1] if dates else None
+            out[key] = last_date(series)
     changes = _load(folder, "target").get("changes") or []
     out["target"] = changes[-1]["date"] if changes else None
     return out

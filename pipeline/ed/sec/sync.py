@@ -55,14 +55,37 @@ def _save_flags(flags: dict[str, bool]) -> None:
     os.replace(tmp, path)
 
 
-def _is_cmbs_trust(filings: list[index.Filing]) -> bool:
-    """Test the earliest filings until one has an Exhibit 102 (at most two)."""
-    for f in sorted(filings, key=lambda f: (f.filed, f.accession))[:2]:
+CMBS_TRIES = 3
+
+
+def _is_cmbs_trust(filings: list[index.Filing]) -> bool | None:
+    """Test the earliest filings, then the latest, until one has an Exhibit 102.
+
+    Returns None when none of them has one, so the answer is not cached and
+    the trust is tested again next run.
+    """
+    ordered = sorted(filings, key=lambda f: (f.filed, f.accession))
+    tries = ordered[:CMBS_TRIES] + ([ordered[-1]] if len(ordered) > CMBS_TRIES else [])
+    for f in tries:
         url = index.ex102_url(f)
         if url is None:
             continue
         return index.is_cmbs(index.fetch_head(url, cache_key=f"sec/ex102-{f.accession}.xml"))
-    return False
+    return None
+
+
+def with_first_data(picked: list[index.Filing], filings: list[index.Filing],
+                    has_ex102: Callable[[index.Filing], bool]) -> list[index.Filing]:
+    """Add the trust's first filing that has an Exhibit 102 when the first
+    sampled filing has none, so securitization values are never lost."""
+    if not picked or has_ex102(picked[0]):
+        return picked
+    for f in sorted(filings, key=lambda f: (f.filed, f.accession)):
+        if f.accession != picked[0].accession and has_ex102(f):
+            if f.accession not in {p.accession for p in picked}:
+                picked = sorted([*picked, f], key=lambda f: (f.filed, f.accession))
+            break
+    return picked
 
 
 def _clean(rows, fn):
@@ -76,6 +99,20 @@ def _clean(rows, fn):
 
 def sync(store: Store | None = None, log: Callable[[str], None] = print) -> dict:
     store = store or Store()
+    try:
+        return _sync(store, log)
+    finally:
+        store.close()
+
+
+def _has_ex102(f: index.Filing) -> bool:
+    try:
+        return index.ex102_url(f) is not None
+    except (urllib.error.URLError, TimeoutError):
+        return False
+
+
+def _sync(store: Store, log: Callable[[str], None]) -> dict:
     filings = index.abs_ee_filings()
     groups = by_trust(filings)
     log(f"ABS-EE filings: {len(filings)} across {len(groups)} registrants")
@@ -83,19 +120,24 @@ def sync(store: Store | None = None, log: Callable[[str], None] = print) -> dict
     flags = _load_flags()
     unknown = [cik for cik in groups if cik not in flags]
     log(f"CMBS test needed for {len(unknown)} registrants")
-    for i, cik in enumerate(unknown, 1):
-        try:
-            flags[cik] = _is_cmbs_trust(groups[cik])
-        except urllib.error.HTTPError as err:
-            log(f"  CMBS test failed for {cik}: HTTP {err.code}; will retry next run")
-            continue
-        if i % 50 == 0:
-            _save_flags(flags)
-            log(f"  tested {i}/{len(unknown)}")
-    _save_flags(flags)
+    try:
+        for i, cik in enumerate(unknown, 1):
+            if i % 50 == 0:
+                _save_flags(flags)
+                log(f"  tested {i}/{len(unknown)}")
+            try:
+                answer = _is_cmbs_trust(groups[cik])
+            except (urllib.error.URLError, TimeoutError) as err:
+                log(f"  CMBS test failed for {cik}: {err}; will retry next run")
+                continue
+            if answer is not None:
+                flags[cik] = answer
+    finally:
+        _save_flags(flags)
 
     trusts = [cik for cik in groups if flags.get(cik)]
-    wanted = [f for cik in trusts for f in sample(groups[cik])]
+    wanted = [f for cik in trusts
+              for f in with_first_data(sample(groups[cik]), groups[cik], _has_ex102)]
     todo = [f for f in wanted if not store.has(f.accession)]
     log(f"CMBS trusts: {len(trusts)}; sampled filings: {len(wanted)}; to download: {len(todo)}")
 
@@ -104,6 +146,8 @@ def sync(store: Store | None = None, log: Callable[[str], None] = print) -> dict
         try:
             url = index.ex102_url(f)
             if url is None:
+                # Recorded so later runs skip it; with_first_data has already
+                # added a filing with data in its place when it was the first.
                 store.add_filing(f, [], [])
                 continue
             # The full XML is not cached: it is large and parsed rows are kept.
