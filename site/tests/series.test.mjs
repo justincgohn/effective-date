@@ -44,6 +44,14 @@ test("shiftMonths clamps to the month end", () => {
   assert.equal(series.shiftMonths("2026-03-31", -1), "2026-02-28");
 });
 
+test("streakAtStart flags a run that reaches the first observation", () => {
+  const s = { dates: ["2013-10-31", "2014-01-31", "2014-04-30"], values: [1, 2, 3] };
+  assert.equal(series.streak(s, "2014-04-30", (v) => v > 0), 3);
+  assert.equal(series.streakAtStart(s, "2014-04-30", 3), true);
+  assert.equal(series.streakAtStart(s, "2014-04-30", 2), false);
+  assert.equal(series.streakAtStart(s, "2014-04-30", 0), false);
+});
+
 test("streak counts consecutive quarters", () => {
   assert.equal(series.streak(quarterly, "2026-06-30", (v) => v > 0), 5);
   assert.equal(series.streak(quarterly, "2026-07-15", (v) => v > 0), 5);

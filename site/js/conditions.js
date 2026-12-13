@@ -347,7 +347,7 @@ function renderLending(ctx) {
     tr.append(el("td", { class: "num" }, isNum(r.standards) ? format.pct(r.standards / 100, 1) : NA));
     tr.append(el("td", { class: "num" }, isNum(r.demand) ? format.pct(r.demand / 100, 1) : NA));
     const run = isNum(r.standards) && r.streak > 0 && r.standards !== 0
-      ? `${plural(r.streak, "quarter")} ${r.standards > 0 ? "tightening" : "easing"}`
+      ? `${r.streakAtStart ? "At least " : ""}${plural(r.streak, "quarter")} ${r.standards > 0 ? "tightening" : "easing"}`
       : NA;
     tr.append(el("td", { class: "num" }, isNum(r.standards) ? (r.standards === 0 ? "No net change" : run) : NA));
     return tr;

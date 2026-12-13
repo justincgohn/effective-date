@@ -93,6 +93,13 @@ export function streak(s, isoDate, predicate) {
   return n;
 }
 
+// True when a run of n observations ending on or before the date reaches
+// the first published observation, so the real run may be longer.
+export function streakAtStart(s, isoDate, n) {
+  if (!s || !s.dates || n <= 0) return false;
+  return lastIndexOnOrBefore(s.dates, isoDate) - n + 1 === 0;
+}
+
 // Observations with dates in [start, end], as {date, value}.
 export function between(s, start, end) {
   if (!s || !s.dates) return [];

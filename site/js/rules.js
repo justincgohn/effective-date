@@ -117,7 +117,8 @@ function slooSentence(s) {
   const dir = s.value > 0 ? "tightening" : "easing";
   const share = format.pct(Math.abs(s.value) / 100, 1);
   if (isNum(s.streak) && s.streak >= STREAK_QUARTERS) {
-    return `Banks reported ${dir} standards on ${kind} loans for the ${streakWord(s.streak)} straight quarter, a net ${share} of respondents.`;
+    const atLeast = s.streakAtStart ? "at least " : "";
+    return `Banks reported ${dir} standards on ${kind} loans for ${atLeast}the ${streakWord(s.streak)} straight quarter, a net ${share} of respondents.`;
   }
   return `A net ${share} of banks reported ${dir} standards on ${kind} loans.`;
 }
@@ -238,13 +239,15 @@ export function context(data, sel) {
     const dem = sloos[`dem_${k}`];
     const value = series.valueOn(std, monthEnd);
     const sign = value === null ? 0 : Math.sign(value);
+    const streak = sign === 0 ? 0 : series.streak(std, monthEnd, (v) => Math.sign(v) === sign);
     return {
       kind: k,
       words: SLOOS_WORDS[k],
       standards: value,
       demand: series.valueOn(dem, monthEnd),
       date: series.dateOn(std, monthEnd),
-      streak: sign === 0 ? 0 : series.streak(std, monthEnd, (v) => Math.sign(v) === sign),
+      streak,
+      streakAtStart: series.streakAtStart(std, monthEnd, streak),
     };
   });
   const own = lending.find((r) => r.kind === kindKey);
@@ -285,7 +288,7 @@ export function context(data, sel) {
     sofr: row("sofr").value,
     loans: loanCtx,
     lending,
-    sloos: own ? { kind: own.words, value: own.standards, streak: own.streak } : null,
+    sloos: own ? { kind: own.words, value: own.standards, streak: own.streak, streakAtStart: own.streakAtStart } : null,
     distress,
     delinquency: distress[0],
     construction,

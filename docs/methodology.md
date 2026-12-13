@@ -75,7 +75,7 @@ The rules:
 
 - Direction words: "up" or "down" when a change rounds to 5 basis points or more, otherwise "unchanged".
 - "Sharply" when a 12-month change is 100 basis points or more.
-- A streak sentence ("for the third straight quarter") when the survey shows the same direction for 3 or more quarters in a row. The count runs back from the latest survey on or before the month end, one published survey at a time, and stops at the first survey with a blank value or the other sign. A value of 0 has no direction, so it gets no streak.
+- A streak sentence ("for the third straight quarter") when the survey shows the same direction for 3 or more quarters in a row. The count runs back from the latest survey on or before the month end, one published survey at a time, and stops at the first survey with a blank value or the other sign. A value of 0 has no direction, so it gets no streak. The count uses every survey in the release, back to the fourth quarter of 2013 when the commercial real estate questions in this form begin, even though the charts start in 2016. If the run reaches that first survey, the sentence says "for at least" that many quarters, because the run may be longer.
 - A standards value of exactly 0 reads "no net change".
 - The loan sentence is left out when fewer than 10 new loans fall in the three-month window.
 - SOFR is left out before April 2, 2018, when it was first published.
@@ -270,7 +270,7 @@ All sources are primary publishers. The site does not use FRED, Moody's, ICE Bof
 | Board of Governors of the Federal Reserve System | H.15 Selected Interest Rates: prime and Treasury constant maturities, 1 to 30 years | https://www.federalreserve.gov/releases/h15/ | Daily | January 4, 2016 | Public domain unless marked; cite the Board |
 | Federal Reserve Bank of New York | Effective Federal Funds Rate, with target range fields | https://www.newyorkfed.org/markets/reference-rates/effr | Daily; range on change | January 4, 2016 (EFFR); December 16, 2008 (range) | Reuse with attribution under the NY Fed Terms of Use |
 | Federal Reserve Bank of New York | Secured Overnight Financing Rate | https://www.newyorkfed.org/markets/reference-rates/sofr | Daily | April 2, 2018 | Reuse with attribution under the NY Fed Terms of Use |
-| Board of Governors of the Federal Reserve System | Senior Loan Officer Opinion Survey | https://www.federalreserve.gov/releases/sloos/ | Quarterly | January 2016 survey | Public domain unless marked; cite the Board |
+| Board of Governors of the Federal Reserve System | Senior Loan Officer Opinion Survey | https://www.federalreserve.gov/releases/sloos/ | Quarterly | October 2013 survey (charts from 2016) | Public domain unless marked; cite the Board |
 | Board of Governors of the Federal Reserve System | Charge-Off and Delinquency Rates on Loans and Leases at Commercial Banks | https://www.federalreserve.gov/releases/chargeoff/ | Quarterly | First quarter 2016 | Public domain unless marked; cite the Board |
 | U.S. Bureau of Labor Statistics | Producer Price Index, construction | https://www.bls.gov/ppi/ | Monthly | January 2016 | Public domain; cite BLS |
 | U.S. Securities and Exchange Commission | EDGAR Form ABS-EE, Exhibit 102 | https://www.sec.gov/edgar/search/ | Monthly filings | Loans originated from December 2016; expense years from 2015 | Public; SEC access policy |

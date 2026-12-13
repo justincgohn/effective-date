@@ -77,6 +77,8 @@ test("streak words and short streaks", () => {
     /A net 8.8% of banks reported tightening standards on nonresidential loans\./);
   assert.match(text(ctx({ sloos: { kind: "nonresidential", value: 8.8, streak: 14 } })),
     /for the 14th straight quarter/);
+  assert.match(text(ctx({ sloos: { kind: "nonresidential", value: 8.8, streak: 4, streakAtStart: true } })),
+    /Banks reported tightening standards on nonresidential loans for at least the fourth straight quarter, a net 8.8% of respondents\./);
 });
 
 test("events are dated and sourced", () => {

@@ -1,3 +1,4 @@
+import io
 import json
 import zipfile
 from pathlib import Path
@@ -261,3 +262,19 @@ def test_bls_failed_status_leaves_no_cache_and_raises(tmp_path, monkeypatch):
     with pytest.raises(ValueError):
         bls._post(2016, 2025)
     assert not (config.CACHE_DIR / "raw" / "bls" / "ppi-2016-2025.json").exists()
+
+
+def test_sloos_keeps_quarters_before_series_start():
+    # Streak sentences count back through the whole release, so SLOOS keeps
+    # quarters from before SERIES_START. Move the first fixture quarter to 2013.
+    src = zipfile.ZipFile(io.BytesIO(raw("sloos.zip")))
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as out:
+        for name in src.namelist():
+            data = src.read(name)
+            if name.endswith("_data.xml"):
+                data = data.replace(b'"2025-03-31"', b'"2013-12-31"')
+            out.writestr(name, data)
+    s = sloos.parse(buf.getvalue())["std_construction"]
+    assert s["dates"][0] == "2013-10-31"
+    assert len(s["dates"]) == 8

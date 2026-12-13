@@ -8,6 +8,12 @@ from ed.rates import fedzip
 
 URL = "https://www.federalreserve.gov/releases/sloos/data/FRB_SLOOS_xml.zip"
 
+# Keep every quarter in the release, not just those from SERIES_START. The
+# charts still start in 2016, but a streak sentence counts back through the
+# whole history. The release's commercial real estate series begin in the
+# fourth quarter of 2013.
+START = ""
+
 CODES = {
     "std_construction": "SUBLPDRCSC_N.Q",
     "std_nonres": "SUBLPDRCSN_N.Q",
@@ -49,12 +55,12 @@ def _redate(series: dict[str, dict]) -> dict[str, dict]:
 def parse(raw: bytes) -> dict[str, dict]:
     return _redate(fedzip.parse(
         raw, CODES, frequency="quarterly", source="sloos",
-        unit="net percent", labels=LABELS,
+        unit="net percent", labels=LABELS, start=START,
     ))
 
 
 def fetch() -> dict[str, dict]:
     return _redate(fedzip.read(
         URL, CODES, frequency="quarterly", source="sloos",
-        unit="net percent", labels=LABELS,
+        unit="net percent", labels=LABELS, start=START,
     ))
