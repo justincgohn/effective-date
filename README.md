@@ -27,7 +27,7 @@ Subject numbers typed into the compare panel stay in the browser. Nothing is sen
 
 ```
 uv run pytest
-node --test site/tests/
+node --test 'site/tests/*.test.mjs'
 ```
 
 ## Refresh the data
