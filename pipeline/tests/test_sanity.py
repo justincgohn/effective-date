@@ -64,3 +64,11 @@ def test_published_loans_pass():
         pytest.skip("no published version")
     payload = json.loads((version.versions_dir(SITE) / versions[0] / "loans.json").read_text())
     assert sanity.window_problems(payload) == []
+
+
+def test_implied_amount_about_100_times_notes_fails():
+    bad = {"ltv_basis": "implied", "note_amount_sum": 1_000_000.0, "whole_amount": 101_000_000.0}
+    big = {"ltv_basis": "implied", "note_amount_sum": 40_000_000.0, "whole_amount": 2_460_000_000.0}
+    notes = {"ltv_basis": "notes", "note_amount_sum": 1_000_000.0, "whole_amount": 1_000_000.0}
+    assert sanity.scale_problems([big, notes]) == []
+    assert len(sanity.scale_problems([bad, big])) == 1

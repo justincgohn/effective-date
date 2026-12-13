@@ -21,6 +21,11 @@ MAX_SHARE_OVER_100 = 0.01
 # (asset number, origination date, original amount). Different deals share
 # at most 3 by chance; one deal under two CIKs shares 20 or more.
 MAX_SHARED_ACROSS_DEALS = 10
+# A DSCR read at the wrong scale (40x taken as 0.40x) makes the implied
+# whole loan 100 times too large. No loan on the implied basis may sit in
+# this band of multiples of its note sum. The largest real multiple in
+# version 2026-12 is about 62x (a large loan split across many trusts).
+SCALE_ERROR_BAND = (80.0, 125.0)
 
 
 class SanityError(SystemExit):
@@ -69,8 +74,21 @@ def deal_problems(loans: list[dict]) -> list[str]:
             for (a, b), n in sorted(shared.items()) if n >= MAX_SHARED_ACROSS_DEALS]
 
 
+def scale_problems(enriched: list[dict]) -> list[str]:
+    """Implied whole loans about 100 times the note sum: a DSCR scale error."""
+    low, high = SCALE_ERROR_BAND
+    hits = [r["whole_amount"] / r["note_amount_sum"] for r in enriched
+            if r.get("ltv_basis") == "implied" and r.get("note_amount_sum") and r.get("whole_amount")
+            and low <= r["whole_amount"] / r["note_amount_sum"] <= high]
+    if hits:
+        return [f"{len(hits)} loans have an implied whole loan {low:.0f} to {high:.0f} times "
+                f"their note sum; a DSCR was read at the wrong scale"]
+    return []
+
+
 def check(loans: list[dict], enriched: list[dict], payload: dict) -> None:
     """Raise SanityError listing every problem, or return quietly."""
-    problems = window_problems(payload) + loan_problems(enriched) + deal_problems(loans)
+    problems = (window_problems(payload) + loan_problems(enriched)
+                + scale_problems(enriched) + deal_problems(loans))
     if problems:
         raise SanityError("Loan data failed the sanity check:\n  " + "\n  ".join(problems))

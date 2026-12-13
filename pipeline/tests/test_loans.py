@@ -196,3 +196,37 @@ def test_implied_amount_kept_without_a_value():
     out = loans.enrich(loan(note_rate=5.0, props=props), CURVE)
     assert out["whole_amount"] == pytest.approx(10_000_000.0)
     assert out["ltv_basis"] == "implied"
+
+
+def _coop(dscr_raw, notes):
+    # A co-op loan: NCF 3,000,000 at 5% interest only. Read as 40x, the
+    # DSCR implies $1.5 million, about the note sum. Read as 0.40x, it
+    # implies $150 million, 100 times the note sum yet under the value.
+    props = [{"prop_seq": 1, "type_code": "CH", "value_sec": 200_000_000.0,
+              "noi_sec": 700_000.0, "ncf_sec": 3_000_000.0, "dscr_ncf_sec": dscr_raw}]
+    return loan(note_rate=5.0, note_amount_sum=notes, props=props)
+
+
+def test_high_dscr_read_as_times_when_that_fits_the_notes():
+    out = loans.enrich(_coop(40.0, 1_500_000.0), CURVE)
+    assert out["dscr_ncf"] == pytest.approx(40.0)
+    assert out["whole_amount"] == pytest.approx(1_500_000.0)
+    assert out["ltv"] == pytest.approx(0.0075)
+
+
+def test_high_dscr_read_as_percent_when_times_is_below_the_notes():
+    # 185 written for 1.85x: read as times it implies far less than the notes.
+    props = [dict(loan()["props"][0], dscr_ncf_sec=200.0)]
+    out = loans.enrich(loan(note_rate=5.0, props=props), CURVE)
+    assert out["dscr_ncf"] == pytest.approx(2.0)
+    assert out["whole_amount"] == pytest.approx(10_000_000.0)
+    assert out["ltv_basis"] == "implied"
+
+
+def test_high_dscr_read_as_reported_without_notes_or_ncf():
+    out = loans.enrich(_coop(40.0, None), CURVE)
+    assert out["dscr_ncf"] == pytest.approx(40.0)
+    props = [dict(_coop(40.0, 1_500_000.0)["props"][0], ncf_sec=None)]
+    out = loans.enrich(loan(note_rate=5.0, props=props), CURVE)
+    assert out["dscr_ncf"] == pytest.approx(40.0)
+    assert out["ltv_basis"] == "notes"

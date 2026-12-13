@@ -55,11 +55,30 @@ def _is_io(loan: dict) -> bool | None:
     return amort <= 0
 
 
-def _dscr(value: float | None) -> float | None:
-    # The schema calls it a percentage; some filers write 185 for 1.85x.
+# A reported DSCR above this could be a multiple (co-op loans run 20x to 70x)
+# or a percentage (185 for 1.85x). The note sum decides (decision 0009).
+DSCR_AMBIGUOUS = 20
+
+
+def _dscr(loan: dict, own: dict | None) -> float | None:
+    """The DSCR as a multiple.
+
+    At or below 20 the value is a multiple. Above 20 it is read both ways,
+    and the note sum picks: the reported value stands when the amount it
+    implies is at least the floor share of the notes; otherwise it is a
+    percentage and is divided by 100. Read as a multiple when there is no
+    note sum or no implied amount to test.
+    """
+    value = (own or {}).get("dscr_ncf_sec")
     if value is None or value <= 0:
         return None
-    return value / 100 if value > 20 else value
+    if value <= DSCR_AMBIGUOUS:
+        return value
+    notes = loan.get("note_amount_sum")
+    as_reported = _implied(loan, own, value)
+    if notes and as_reported is not None and as_reported < FLOOR * notes:
+        return value / 100
+    return value
 
 
 def _sum(rows: list[dict], key: str) -> float | None:
@@ -102,7 +121,7 @@ def _whole_amount(loan: dict, own: dict | None,
     than its collateral, so that is a bad DSCR or NCF, often off by 100x).
     """
     notes = loan.get("note_amount_sum")
-    implied = _implied(loan, own)
+    implied = _implied(loan, own, _dscr(loan, own))
     if implied is None or (notes and implied < FLOOR * notes):
         return notes, "notes"
     if notes and value and implied > value:
@@ -110,9 +129,8 @@ def _whole_amount(loan: dict, own: dict | None,
     return implied, "implied"
 
 
-def _implied(loan: dict, own: dict | None) -> float | None:
+def _implied(loan: dict, own: dict | None, dscr: float | None) -> float | None:
     ncf = (own or {}).get("ncf_sec")
-    dscr = _dscr((own or {}).get("dscr_ncf_sec"))
     rate = loan.get("note_rate")
     if ncf and ncf > 0 and dscr and rate and rate > 0:
         annual = rate / 100
@@ -162,7 +180,7 @@ def enrich(loan: dict, curve_series: dict) -> dict:
         ltv = dy = None
     out["ltv"] = ltv
     out["debt_yield"] = dy
-    out["dscr_ncf"] = _dscr((own or {}).get("dscr_ncf_sec"))
+    out["dscr_ncf"] = _dscr(loan, own)
     out["io"] = _is_io(loan)
     return out
 
