@@ -83,9 +83,13 @@ const fail = (message, ...fields) => ({ ok: false, message, fields });
 
 /**
  * Check the subject. input = {type, state, size, revenue, expenses}, as
- * typed. Size may be blank. Returns {ok: true, message: "", subject} or
- * {ok: false, message, fields}, where fields names the inputs at fault. subject = {type, state, size, revenue, expenses,
- * ratio, perUnit}; size and perUnit are null when no size was given.
+ * typed. Size may be blank.
+ *
+ * Returns {ok: true, message: "", subject} or {ok: false, message, fields},
+ * where fields names the inputs at fault.
+ *
+ * subject = {type, state, size, revenue, expenses, ratio, perUnit}. size and
+ * perUnit are null when no size was given.
  */
 export function validate(input = {}) {
   const { type, state: st } = input;
