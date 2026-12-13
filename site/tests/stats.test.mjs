@@ -58,3 +58,21 @@ test("countBy counts rows by a column and skips null", () => {
   const rows = stats.filter(cols, { years: [2015, 2026] });
   assert.deepEqual(stats.countBy(cols.state, rows), new Map([["TX", 3], ["FL", 1], ["CA", 1]]));
 });
+
+test("filter keeps each property's latest statement in the window", () => {
+  const c = {
+    type: ["office", "office", "office", "office", "office"],
+    region: ["South", "South", "South", "South", "South"],
+    state: ["TX", "TX", "TX", "TX", "TX"],
+    size_band: [null, null, null, null, null],
+    basis: ["A", "A", "A", "A", "U"],
+    year: [2021, 2022, 2023, 2022, 2022],
+    ratio: [0.3, 0.4, 0.5, 0.6, 0.7],
+    per_unit: [null, null, null, null, null],
+    prop: [7, 7, 7, 8, null],
+  };
+  assert.deepEqual([...stats.filter(c, {})], [2, 3, 4]);
+  // The window decides which year is latest.
+  assert.deepEqual([...stats.filter(c, { years: [2021, 2022] })], [1, 3, 4]);
+  assert.deepEqual([...stats.filter(c, { basis: "A", years: [2021, 2021] })], [0]);
+});

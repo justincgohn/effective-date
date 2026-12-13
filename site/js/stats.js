@@ -32,7 +32,30 @@ export function filter(cols, f) {
     }
     if (ok) { out[m] = i; m += 1; }
   }
-  return out.slice(0, m);
+  return onePerProperty(cols, out.slice(0, m));
+}
+
+// Actual statements carry a property number (`prop`), one statement per
+// property and fiscal year. Keep only each property's latest year among the
+// rows, so a property counts once and every count is a count of properties.
+// Rows with no number (underwritten rows) all stay.
+function onePerProperty(cols, rows) {
+  const prop = cols.prop;
+  if (!prop) return rows;
+  const latest = new Map();
+  for (const i of rows) {
+    const p = prop[i];
+    if (p === null || p === undefined) continue;
+    const j = latest.get(p);
+    if (j === undefined || cols.year[i] >= cols.year[j]) latest.set(p, i);
+  }
+  if (latest.size === 0) return rows;
+  const out = [];
+  for (const i of rows) {
+    const p = prop[i];
+    if (p === null || p === undefined || latest.get(p) === i) out.push(i);
+  }
+  return Int32Array.from(out);
 }
 
 // The finite values of one column at the given rows.

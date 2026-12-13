@@ -8,7 +8,7 @@ KEPT = {"office", "retail", "industrial", "multifamily", "lodging",
         "mixed-use", "self-storage", "manufactured-housing"}
 SQFT_TYPES = {"office", "retail", "industrial", "mixed-use"}
 COLUMNS = ["type", "region", "state", "size_band", "built_band",
-           "basis", "year", "ratio", "per_unit"]
+           "basis", "year", "ratio", "per_unit", "prop"]
 MONTH_DAYS = 365.25 / 12
 
 
@@ -40,6 +40,10 @@ def _row(p, basis, year, revenue, opex):
     if built is not None and built < 1800:
         built = None
     state = p.get("state")
+    if state not in config.REGION_OF_STATE:
+        # Outside the 50 states and DC (for example PR or VI), or not a state.
+        # The row counts nationwide only.
+        state = None
     per_unit = opex / size if size else None
     low, high = config.PER_UNIT_BOUNDS[slug]
     if per_unit is not None and not low <= per_unit <= high:
@@ -55,6 +59,23 @@ def _row(p, basis, year, revenue, opex):
         "ratio": ratio,
         "per_unit": per_unit,
     }
+
+
+def _property_key(s, index):
+    """One property across its yearly statements.
+
+    The statement key without the year-end: origination date, ZIP, type,
+    size and year built. A statement missing one of those falls back to its
+    deal, asset number and property sequence, or to its own position.
+    """
+    key = (s.get("origination_date"), s.get("zip"), s.get("type_code"),
+           s.get("sqft") or s.get("units"), s.get("year_built"))
+    if all(part is not None for part in key):
+        return key
+    deal = s.get("deal") or s.get("trust")
+    if deal is not None and s.get("asset_number") is not None:
+        return ("asset", deal, s["asset_number"], s.get("prop_seq", 1))
+    return ("row", index)
 
 
 def _underwritten_props(props):
@@ -80,8 +101,13 @@ def rows(unique_loans, statements):
         for p in _underwritten_props(ln.get("props") or []):
             r = _row(p, "U", year, p.get("revenue_sec"), p.get("opex_sec"))
             if r:
+                r["prop"] = None
                 out.append(r)
-    for s in statements:
+    # Actual rows carry a property number, so the site can count each
+    # property once in a window of years. The number is assigned in build
+    # order and means nothing outside this file.
+    numbers: dict = {}
+    for index, s in enumerate(statements):
         if s.get("excluded") or not s.get("fin_start") or not s.get("fin_end"):
             continue
         try:
@@ -93,6 +119,7 @@ def rows(unique_loans, statements):
         year = int(s["fin_end"][:4])
         r = _row(s, "A", year, s.get("revenue_recent"), s.get("opex_recent"))
         if r:
+            r["prop"] = numbers.setdefault(_property_key(s, index), len(numbers))
             out.append(r)
     return out
 

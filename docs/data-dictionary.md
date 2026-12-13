@@ -212,20 +212,21 @@ Written by `pipeline/ed/sec/expenses.py`. Columnar: each column is an array with
 | Field | Type | Meaning |
 |---|---|---|
 | `years` | `[min, max]` | First and last `year` in the rows. `[2015, 2026]` in version 2026-12. |
-| `rows` | count | Number of rows. 41,373 in version 2026-12 (23,240 actual, 18,133 underwritten). |
+| `rows` | count | Number of rows. 41,373 in version 2026-12 (23,238 actual, 18,135 underwritten). |
 | `columns` | object of arrays | The columns below. |
 
 | Column | Type | Meaning and rule |
 |---|---|---|
 | `type` | slug | One of the eight property types. `other` is left out. |
 | `region` | string or `null` | Census region of the state: `Northeast`, `Midwest`, `South` or `West`. `null` when the state is missing or outside the 50 states and DC. |
-| `state` | string or `null` | Two-letter state code as filed. Can hold territories (PR, VI) and foreign codes. |
+| `state` | string or `null` | Two-letter state code as filed, one of the 50 states or DC. `null` when missing or outside them (territories such as PR and VI, and foreign codes). |
 | `size_band` | string or `null` | Band of the property's size. Sq ft for office, retail, industrial and mixed use. Rooms for lodging. Units for multifamily, self storage and manufactured housing. `null` when size is missing. |
 | `built_band` | string or `null` | `before 1980`, `1980 to 1999`, `2000 to 2009` or `2010 and later`. A year built before 1800 reads as missing. |
 | `basis` | `"U"` or `"A"` | U: underwritten at securitization. A: an actual operating statement. |
 | `year` | integer | U: the year of the first filing that lists the property. A: the year the statement period ends. |
 | `ratio` | fraction, 4 places | Operating expenses / effective gross revenue. |
 | `per_unit` | dollars, 2 places, or `null` | Operating expenses / size: per sq ft, per unit or per room. |
+| `prop` | integer or `null` | A rows: a property number, the same for every statement of one property. It is assigned in build order and means nothing outside this file. U rows: `null`. The site uses it to count each property once in a window of years. |
 
 Size bands:
 
@@ -240,7 +241,7 @@ Row rules:
 - Revenue must be above 0. A ratio below 0.05 or above 1.00 drops the row.
 - Zero operating expenses read as missing, so they never produce a ratio.
 - U rows: one per property of each unique loan, from the earliest filing. For a portfolio loan, sub-properties with their own revenue and expenses are used; otherwise the portfolio total row.
-- A rows: one per property and fiscal year end. The statement period must be 11.5 to 12.5 months long (about 350 to 380 days).
+- A rows: one per property and fiscal year end. The statement period must be 11.5 to 12.5 months long (about 350 to 380 days). One property is the statement key without the year end: origination date, ZIP, type, size and year built. A statement missing one of those falls back to its deal, asset number and property sequence.
 - Properties with a type code outside the eight types, defeased properties (status `3`), and properties of excluded or terminated loans are left out.
 - Occupancy of 0, below 0 or above 100 is missing; above 1 is divided by 100. Occupancy is cleaned but is not published or used in any figure.
 
@@ -255,7 +256,7 @@ Row rules:
 | Manufactured housing | per unit (site) | $200 | $10,000 |
 | Lodging | per room | $3,000 | $150,000 |
 
-Counts in version 2026-12: 2,427 rows have no `per_unit`. 1,018 rows have no region (985 with no state, 24 PR, 5 VI, and one each of four foreign codes). 1,610 rows have no `built_band`.
+Counts in version 2026-12: 2,428 rows have no `per_unit`. 1,019 rows have no state and no region (986 filed with no state, 24 PR, 5 VI, and one each of four foreign codes). 1,610 rows have no `built_band`. The 23,238 A rows come from 12,272 properties.
 
 Caveats:
 

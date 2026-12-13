@@ -2,7 +2,7 @@ import datetime as dt
 
 from ed.sec import expenses
 
-COLS = ["type", "region", "state", "size_band", "built_band", "basis", "year", "ratio", "per_unit"]
+COLS = ["type", "region", "state", "size_band", "built_band", "basis", "year", "ratio", "per_unit", "prop"]
 
 
 def prop(**kw):
@@ -162,3 +162,23 @@ def test_per_unit_outside_bounds_is_null_but_row_kept():
     for code, key, low, high in cases:
         assert _per_unit(code, key, 1_000, low * 1_000) is None, code
         assert _per_unit(code, key, 1_000, high * 1_000) is None, code
+
+
+def test_state_outside_50_states_and_dc_is_null():
+    out = expenses.rows([], [stmt(state="PR"), stmt(state="VI"), stmt(state="XX"), stmt()])
+    assert [r["state"] for r in out] == [None, None, None, "TX"]
+    assert [r["region"] for r in out] == [None, None, None, "South"]
+
+
+def test_actual_rows_number_each_property_once():
+    same = dict(origination_date="2019-05-01", zip="77001", type_code="OF")
+    ss = [stmt(fin_start="2021-01-01", fin_end="2021-12-31", **same),
+          stmt(fin_start="2022-01-01", fin_end="2022-12-31", **same),
+          stmt(fin_start="2022-01-01", fin_end="2022-12-31", origination_date="2019-05-01",
+               zip="77002", type_code="OF"),
+          stmt(fin_end="2023-12-31"), stmt(fin_end="2023-12-31")]
+    out = expenses.rows([loan()], ss)
+    assert out[0]["basis"] == "U" and out[0]["prop"] is None
+    props = [r["prop"] for r in out[1:]]
+    assert props[0] == props[1]
+    assert len(set(props)) == 4

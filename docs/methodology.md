@@ -159,7 +159,7 @@ The 12-month change is value / value 12 months earlier, less 1. The chart rebase
 Each row is one property in one year, from Exhibit 102 filings. Two bases:
 
 - **Underwritten (U):** the revenue and expenses the lender underwrote at securitization. The year is the year of the loan's earliest filing in any trust that holds it.
-- **Actual (A):** an operating statement the servicer reported later. One row per property and fiscal year end. The statement must cover 11.5 to 12.5 months (about 350 to 380 days). The year is the year the statement ends.
+- **Actual (A):** an operating statement the servicer reported later. One row per property and fiscal year end. The statement must cover 11.5 to 12.5 months (about 350 to 380 days). The year is the year the statement ends. A property with statements in more than one year of the window counts once, at its latest year in the window, so every count on the page is a count of properties (decision 0014).
 
 The expense ratio is operating expenses over effective gross revenue. Expenses per unit are operating expenses over the property's size: per sq ft for office, retail, industrial and mixed use; per unit for multifamily, self storage and manufactured housing (sites); per room for lodging.
 
@@ -183,7 +183,7 @@ The expense ratio is operating expenses over effective gross revenue. Expenses p
 - Defeased properties and properties of loans that ended are left out.
 - For a portfolio loan, sub-properties with their own revenue and expenses are used; otherwise the portfolio total.
 
-Version 2026-12 holds 41,373 rows: 23,240 actual and 18,133 underwritten. 2,427 rows have no usable expenses per unit.
+Version 2026-12 holds 41,373 rows: 23,238 actual (from 12,272 properties) and 18,135 underwritten. 2,428 rows have no usable expenses per unit.
 
 ### What the page shows
 
@@ -193,7 +193,7 @@ Version 2026-12 holds 41,373 rows: 23,240 actual and 18,133 underwritten. 2,427 
 - **Quartiles:** the 25th, 50th and 75th percentiles use every value in the set. The method is the standard linear one (Hyndman and Fan type 7).
 - **Ratio strip:** a fixed scale from 0% to 100%.
 - **Expenses per unit strip:** shown only for a single property type. The scale runs from the 2.5th to the 97.5th percentile of the set, so a few extreme filings do not flatten the rest. Dots beyond either end are drawn at the edge, and a note under the chart counts them. Properties with no usable size are left out.
-- **Regions:** small multiples of the ratio by Census region, on one scale. Properties with no state, or a state outside the 50 states and DC, count in the nationwide figures only. A note gives their number. In version 2026-12 there are 1,018 such rows (985 with no state, 24 in Puerto Rico, 5 in the Virgin Islands and 4 with foreign codes).
+- **Regions:** small multiples of the ratio by Census region, on one scale. Properties with no state, or a state outside the 50 states and DC, count in the nationwide figures only. A note gives their number. In version 2026-12 there are 1,019 such rows (986 with no state, 24 in Puerto Rico, 5 in the Virgin Islands and 4 with foreign codes).
 
 The page URL carries the filters only: `?type&region&state&size&basis=U|A&years=YYYY-YYYY&v`.
 
@@ -364,6 +364,8 @@ A throwaway script rebuilt the cell from the stored property statements: one rec
 - Median expense ratio: 0.457063 by hand, 0.45705 from the published rows.
 
 The difference is in the fifth decimal. `expenses.json` stores each ratio rounded to four places. The page shows the ratio to one decimal of a percent (45.7%), so the two match to the displayed precision.
+
+Re-checked after the property count change (decision 0014). Two of the 18 rows are statements of one property, with two year ends in 2023. The page now counts that property once, using its later statement, so it shows 17 properties and a median of 45.7% (0.4567). The published rows and the hand rebuild still match.
 
 Expenses per sq ft, unit, site or room outside a plausible range for the property type are set to missing; the row and its ratio are kept. See decision 0012.
 
