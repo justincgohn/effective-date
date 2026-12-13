@@ -81,6 +81,21 @@ test("compare reports the reason for each rejection", () => {
   assert.match(compare.validate({ ...SUBJECT, state: "PR" }).message, /Census region/);
 });
 
+test("each rejection names the fields at fault, for aria-invalid and focus", () => {
+  const cases = [
+    [{ ...SUBJECT, type: "all" }, ["type"]],
+    [{ ...SUBJECT, state: "" }, ["state"]],
+    [{ ...SUBJECT, state: "PR" }, ["state"]],
+    [{ ...SUBJECT, revenue: "lots" }, ["revenue"]],
+    [{ ...SUBJECT, expenses: "-1" }, ["expenses"]],
+    [{ ...SUBJECT, expenses: "1,200,000" }, ["revenue", "expenses"]],
+    [{ ...SUBJECT, expenses: "40,000" }, ["revenue", "expenses"]],
+    [{ ...SUBJECT, size: "150.5" }, ["size"]],
+  ];
+  for (const [input, fields] of cases) assert.deepEqual(compare.validate(input).fields, fields, JSON.stringify(input));
+  assert.equal(compare.validate(SUBJECT).fields, undefined);
+});
+
 test("compare rejects a ratio under 5%, which the data drops as a reporting error", () => {
   const low = compare.validate({ ...SUBJECT, expenses: "40,000" });
   assert.equal(low.ok, false);

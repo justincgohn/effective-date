@@ -114,16 +114,17 @@ a {
   font-weight: 400;
 }
 
-.site-footer {
-  padding-bottom: 0;
-  break-inside: avoid;
-}
-
 /* Strip plot dots are faint on screen. On paper, and in black ink, they need
    more weight to show the spread. */
 .chart.strip path.dots {
   fill: var(--ink-muted);
   fill-opacity: 0.5;
+}
+
+/* An exhibit that is only a screen prompt, such as expenses per unit with no
+   property type picked, has nothing to show on paper. */
+.exhibit[data-empty] {
+  display: none;
 }
 
 /* The compare panel prints only its result, and only when there is one. */
@@ -133,11 +134,12 @@ a {
   display: none !important;
 }
 
-/* A compact footer, so it fits under the citation more often. */
+/* A compact footer, kept whole, so it fits under the citation. */
 .site-footer {
-  padding-top: 6pt;
+  padding: 6pt 0 0;
   font-size: 8.5pt;
   line-height: 1.35;
+  break-inside: avoid;
 }
 
 .site-footer p {

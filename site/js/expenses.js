@@ -197,6 +197,9 @@ function renderPerUnit(sel, rows, cmp) {
   const box = $("unit-chart");
   const beyondNote = $("unit-beyond");
   beyondNote.hidden = true;
+  // With no type picked, the exhibit is only a prompt; print.css hides it.
+  const section = box.closest(".exhibit");
+  section.toggleAttribute("data-empty", !per);
   if (!per) {
     $("unit-kicker").textContent = "Expenses per square foot, unit or room";
     $("unit-title").textContent = "Pick a property type to see expenses per square foot, unit or room";

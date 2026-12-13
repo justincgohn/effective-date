@@ -65,7 +65,10 @@ test("methodology.html has no unsourced exhibit", () => {
   }
 });
 
-const manifest = JSON.parse(read("data/v/2026-12/manifest.json"));
+// The current data version, from the pointer the site itself reads, so this
+// test follows each monthly version.
+const { version } = JSON.parse(read("data/latest.json"));
+const manifest = JSON.parse(read(`data/v/${version}/manifest.json`));
 const FORM = /^Source: [^,]+(, .+)?\. Data through (January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}\.$/;
 
 test("market source lines follow the Source, series, Data through form", () => {
@@ -77,4 +80,9 @@ test("market source lines follow the Source, series, Data through form", () => {
 
 test("the expense source line follows the same form", () => {
   assert.match(cite.expenseSource(manifest), FORM);
+});
+
+test("the manifest read here is the current version's", () => {
+  assert.equal(manifest.version, version);
+  assert.ok(manifest.versions.includes(version));
 });

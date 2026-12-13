@@ -78,45 +78,46 @@ function parseNumber(raw, { money = false } = {}) {
   return { value: sign * Number(s) };
 }
 
-const fail = (message) => ({ ok: false, message });
+// fields: the input names at fault, in form order, so the panel can mark them.
+const fail = (message, ...fields) => ({ ok: false, message, fields });
 
 /**
  * Check the subject. input = {type, state, size, revenue, expenses}, as
  * typed. Size may be blank. Returns {ok: true, message: "", subject} or
- * {ok: false, message}. subject = {type, state, size, revenue, expenses,
+ * {ok: false, message, fields}, where fields names the inputs at fault. subject = {type, state, size, revenue, expenses,
  * ratio, perUnit}; size and perUnit are null when no size was given.
  */
 export function validate(input = {}) {
   const { type, state: st } = input;
-  if (!type || type === "all" || !TYPES.some((t) => t.slug === type)) return fail("Choose a property type for the subject.");
-  if (!st) return fail("Choose the state the subject is in.");
+  if (!type || type === "all" || !TYPES.some((t) => t.slug === type)) return fail("Choose a property type for the subject.", "type");
+  if (!st) return fail("Choose the state the subject is in.", "state");
   if (!REGION_OF_STATE[st]) {
-    return fail("Choose one of the 50 states or the District of Columbia. Places outside them have no Census region to compare with.");
+    return fail("Choose one of the 50 states or the District of Columbia. Places outside them have no Census region to compare with.", "state");
   }
 
   const revenue = parseNumber(input.revenue, { money: true });
-  if (revenue.empty) return fail("Enter the subject’s annual revenue.");
-  if (revenue.bad) return fail("Annual revenue must be a number, such as 1,250,000.");
-  if (revenue.value <= 0) return fail("Annual revenue must be more than zero.");
+  if (revenue.empty) return fail("Enter the subject’s annual revenue.", "revenue");
+  if (revenue.bad) return fail("Annual revenue must be a number, such as 1,250,000.", "revenue");
+  if (revenue.value <= 0) return fail("Annual revenue must be more than zero.", "revenue");
 
   const expenses = parseNumber(input.expenses, { money: true });
-  if (expenses.empty) return fail("Enter the subject’s annual operating expenses.");
-  if (expenses.bad) return fail("Annual operating expenses must be a number, such as 480,000.");
-  if (expenses.value < 0) return fail("Annual operating expenses cannot be negative.");
+  if (expenses.empty) return fail("Enter the subject’s annual operating expenses.", "expenses");
+  if (expenses.bad) return fail("Annual operating expenses must be a number, such as 480,000.", "expenses");
+  if (expenses.value < 0) return fail("Annual operating expenses cannot be negative.", "expenses");
   if (expenses.value > revenue.value) {
-    return fail("Operating expenses are more than revenue, which is a ratio over 100%. Check both figures.");
+    return fail("Operating expenses are more than revenue, which is a ratio over 100%. Check both figures.", "revenue", "expenses");
   }
   if (expenses.value / revenue.value < MIN_RATIO) {
-    return fail("The expense ratio is under 5%. The data leaves out ratios that low as reporting errors, so there is nothing to compare it with. Check both figures.");
+    return fail("The expense ratio is under 5%. The data leaves out ratios that low as reporting errors, so there is nothing to compare it with. Check both figures.", "revenue", "expenses");
   }
 
   const word = { sqft: "square feet", units: "units", rooms: "rooms" }[measureOf(type)];
   const size = parseNumber(input.size);
   let sizeValue = null;
   if (!size.empty) {
-    if (size.bad) return fail(`Size must be a number of ${word}, or left blank.`);
-    if (size.value <= 0) return fail(`Size must be more than zero ${word}, or left blank.`);
-    if (!Number.isInteger(size.value)) return fail(`Enter the size as a whole number of ${word}.`);
+    if (size.bad) return fail(`Size must be a number of ${word}, or left blank.`, "size");
+    if (size.value <= 0) return fail(`Size must be more than zero ${word}, or left blank.`, "size");
+    if (!Number.isInteger(size.value)) return fail(`Enter the size as a whole number of ${word}.`, "size");
     sizeValue = size.value;
   }
 
@@ -338,10 +339,26 @@ export function mountPanel(els, { pageType, onChange }) {
   syncSize();
 
   const fields = [els.type, els.state, els.size, els.revenue, els.expenses];
+  const byName = { type: els.type, state: els.state, size: els.size, revenue: els.revenue, expenses: els.expenses };
+  const messageId = els.message.id;
+  // Point a field at the error message, or stop pointing it there, keeping
+  // any other description it has (such as the size help).
+  const markField = (field, bad) => {
+    const ids = (field.getAttribute("aria-describedby") || "").split(/\s+/).filter((id) => id && id !== messageId);
+    if (bad) ids.push(messageId);
+    if (ids.length) field.setAttribute("aria-describedby", ids.join(" "));
+    else field.removeAttribute("aria-describedby");
+    if (bad) field.setAttribute("aria-invalid", "true");
+    else field.removeAttribute("aria-invalid");
+  };
+  // Focus moves to the first bad field only after Compare, not on each edit.
+  let submitted = false;
   els.form.addEventListener("submit", (e) => {
     e.preventDefault();
     active = true;
+    submitted = true;
     onChange();
+    submitted = false;
   });
   for (const field of fields) {
     field.addEventListener("change", () => {
@@ -388,6 +405,9 @@ export function mountPanel(els, { pageType, onChange }) {
       const bad = Boolean(result && !result.ok);
       els.message.hidden = !bad;
       els.message.textContent = bad ? result.message : "";
+      const atFault = bad ? (result.fields || []) : [];
+      for (const [name, field] of Object.entries(byName)) markField(field, atFault.includes(name));
+      if (submitted && atFault.length) fields.find((f) => atFault.some((n) => byName[n] === f)).focus();
       const good = Boolean(result && result.ok);
       els.result.hidden = !good;
       els.root.classList.toggle("has-subject", good);
