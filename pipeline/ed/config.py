@@ -81,3 +81,11 @@ REGION_OF_STATE: dict[str, str] = {
 
 MIN_LOANS = 10
 MIN_PROPS = 30
+
+# Series start. Daily and quarterly series are cut here so the published
+# files stay small. The loan window starts December 2016; the earlier months
+# give the spread calculation a prior business day to read.
+SERIES_START = "2016-01-01"
+SOFR_START = "2018-04-02"
+# The Fed first published the target range on this date.
+TARGET_START = "2008-12-16"
