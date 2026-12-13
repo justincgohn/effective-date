@@ -93,7 +93,7 @@ function latestMonth(manifest) {
 
 function range() {
   const m = app.data.manifest;
-  return { earliest: EARLIEST, latest: latestMonth(m) };
+  return { earliest: EARLIEST, latest: latestMonth(m), default: state.completeMonth(m && m.generated) };
 }
 
 // ---------- Controls ----------
@@ -240,7 +240,7 @@ function renderRates(ctx) {
     zero: true,
     label: `Line chart of daily rates for the 24 months ending ${format.longDate(ctx.asOf)}.${said.length ? ` On that date ${said.join(", ")}.` : ""}`,
   });
-  cite.fillSourceLine($("rates-source"), app.data.manifest, ["h15", "target", "effr", "sofr"]);
+  cite.fillSourceLine($("rates-source"), app.data.manifest, ["h15", "effr", "sofr"]);
 }
 
 const LOAN_FIGURES = [
@@ -336,7 +336,7 @@ function renderLending(ctx) {
       : v < 0 ? `A net ${format.pct(-v / 100, 1)} of banks eased standards on ${own.words} loans`
         : `Banks reported no net change in standards on ${own.words} loans`;
   $("lending-dek").textContent = own.date
-    ? `Federal Reserve Senior Loan Officer Opinion Survey, latest quarter on or before the effective date: ${format.longDate(own.date)}. Net percent is the share of banks reporting tighter standards (or stronger demand) less the share reporting the opposite.`
+    ? `Federal Reserve Senior Loan Officer Opinion Survey, latest survey on or before the effective date, dated to the end of the survey month: ${format.longDate(own.date)}. Net percent is the share of banks reporting tighter standards (or stronger demand) less the share reporting the opposite.`
     : "Federal Reserve Senior Loan Officer Opinion Survey. Net percent is the share of banks reporting tighter standards (or stronger demand) less the share reporting the opposite.";
 
   const label = { construction: "Construction and land development", nonres: "Nonfarm nonresidential", multifamily: "Multifamily" };
@@ -416,7 +416,7 @@ function renderConstruction(ctx) {
     $("construction-title").textContent = `${what}: no 12-month change published for this date`;
   }
   const start = series.shiftMonths(ctx.monthEnd, -24);
-  $("construction-dek").textContent = `Producer price indexes. The chart rebases each index to 100 at its first value after ${format.longDate(start)}.`;
+  $("construction-dek").textContent = `Producer price indexes. The chart rebases each index to 100 at its first value on or after ${format.longDate(start)}.`;
 
   const body = $("construction-table").querySelector("tbody");
   body.replaceChildren(...ctx.construction.map((r) => {

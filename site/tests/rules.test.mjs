@@ -104,6 +104,35 @@ test("source line follows the global format", () => {
   ]);
 });
 
+test("source lines list the EFFR release once", () => {
+  const url = "https://www.newyorkfed.org/markets/reference-rates/effr";
+  const manifest = {
+    data_through: { target: "2026-12-10" },
+    sources: {
+      effr: { publisher: "Federal Reserve Bank of New York", series: "Effective Federal Funds Rate", url },
+      target: { publisher: "Federal Reserve Bank of New York", series: "Effective Federal Funds Rate (target range fields)", url },
+    },
+  };
+  const lines = cite.sourceLines(manifest, ["target", "effr"]);
+  assert.equal(lines.length, 1);
+  assert.equal(cite.sourceLines(manifest, ["effr", "target"]).length, 1);
+});
+
+test("asOf is the date of the 10-year value, not the month end", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const base = new URL("../data/v/2026-12/", import.meta.url);
+  const load = async (n) => JSON.parse(await readFile(new URL(`${n}.json`, base), "utf8"));
+  const data = {};
+  for (const n of ["manifest", "rates", "target", "sloos", "chgdel", "ppi", "loans"]) data[n] = await load(n);
+  // May 31, 2025 was a Saturday; the last 10-year value is Friday, May 30.
+  const c = rules.context(data, { date: "2025-05", type: "office" });
+  assert.equal(c.asOf, "2025-05-30");
+  assert.match(rules.summary(c)[0], /^On May 30, 2025,/);
+  // A month still under way names the last day with a value.
+  const dec = rules.context(data, { date: "2026-12", type: "office" });
+  assert.equal(dec.asOf, data.manifest.data_through.h15);
+});
+
 test("context and summary over the real data never print NaN, null or undefined", async () => {
   const { readFile } = await import("node:fs/promises");
   const base = new URL("../data/v/2026-12/", import.meta.url);

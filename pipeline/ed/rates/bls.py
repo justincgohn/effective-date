@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import calendar
 import json
 from datetime import date
 
@@ -55,7 +56,10 @@ def parse(raw: bytes) -> dict[str, dict]:
                 value = float(row["value"])
             except (TypeError, ValueError):
                 value = None  # BLS uses "-" for not available
-            by_date[f"{row['year']}-{month:02d}-01"] = value
+            year = int(row["year"])
+            last_day = calendar.monthrange(year, month)[1]
+            # dated to the month end, so October 2026 is 2026-10-31
+            by_date[f"{year:04d}-{month:02d}-{last_day:02d}"] = value
         dates = sorted(by_date)
         out[key] = {
             "label": LABELS[key],

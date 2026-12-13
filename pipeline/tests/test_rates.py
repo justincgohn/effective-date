@@ -128,9 +128,17 @@ def test_sloos_quarterly_dates():
     assert set(s) == SERIES_KEYS
     assert s["frequency"] == "quarterly"
     assert s["source"] == "sloos"
-    assert all(d[5:] in ("03-31", "06-30", "09-30", "12-31") for d in s["dates"])
+    # dated to the survey month end: January, April, July, October
+    assert all(d[5:] in ("01-31", "04-30", "07-31", "10-31") for d in s["dates"])
     assert len(s["dates"]) == len(s["values"]) == 8
     assert s["dates"] == sorted(s["dates"])
+
+
+def test_sloos_survey_month_end():
+    assert sloos.survey_month_end("2026-12-31") == "2026-10-31"
+    assert sloos.survey_month_end("2026-03-31") == "2026-01-31"
+    assert sloos.survey_month_end("2026-06-30") == "2026-04-30"
+    assert sloos.survey_month_end("2026-09-30") == "2026-07-31"
 
 
 def test_chgdel_two_series():
@@ -153,7 +161,9 @@ def test_bls_monthly_and_m13_dropped():
     assert ind["frequency"] == "monthly"
     assert ind["source"] == "ppi"
     assert len(ind["dates"]) == 12  # M13 dropped
-    assert ind["dates"] == [f"2025-{m:02d}-01" for m in range(1, 13)]
+    assert ind["dates"][0] == "2025-01-31"
+    assert ind["dates"][1] == "2025-02-28"
+    assert ind["dates"][-1] == "2025-12-31"
     # 999.0 is the M13 value, a synthetic edit to the fixture (see the task 3 report)
     assert 999.0 not in ind["values"]
     assert ind["values"][-1] == 198.86
@@ -164,8 +174,8 @@ def test_bls_splices_two_posts():
     b = bls.parse(raw("bls_2026.json"))
     merged = bls.splice(a, b)
     ind = merged["industrial"]
-    assert ind["dates"][0] == "2025-01-01"
-    assert ind["dates"][-1] == "2026-10-01"
+    assert ind["dates"][0] == "2025-01-31"
+    assert ind["dates"][-1] == "2026-10-31"
     assert len(ind["dates"]) == 22
     assert len(set(ind["dates"])) == 22
     assert ind["dates"] == sorted(ind["dates"])
@@ -181,11 +191,11 @@ def test_bls_splices_two_posts():
 def test_bls_splice_overlap_keeps_later_post():
     a = bls.parse(raw("bls_2016_2025.json"))
     b = bls.parse(raw("bls_2026.json"))
-    b["industrial"]["dates"].insert(0, "2025-12-01")
+    b["industrial"]["dates"].insert(0, "2025-12-31")
     b["industrial"]["values"].insert(0, 1.0)
     ind = bls.splice(a, b)["industrial"]
-    assert ind["dates"].count("2025-12-01") == 1
-    assert ind["values"][ind["dates"].index("2025-12-01")] == 1.0
+    assert ind["dates"].count("2025-12-31") == 1
+    assert ind["values"][ind["dates"].index("2025-12-31")] == 1.0
 
 
 def test_bls_fetch_posts_twice_with_all_series(monkeypatch):

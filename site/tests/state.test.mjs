@@ -15,6 +15,22 @@ test("state.read defaults to the latest month, all types, latest version", () =>
   assert.deepEqual(got, { date: "2026-12", type: "all", v: "2026-12", note: null });
 });
 
+test("state.read defaults to the latest complete month when given one", () => {
+  const range = { ...RANGE, default: state.completeMonth("2026-12-13") };
+  assert.equal(range.default, "2026-11");
+  assert.equal(state.read("", VERSIONS, range).date, "2026-11");
+  // December stays selectable.
+  assert.equal(state.read("?date=2026-12", VERSIONS, range).date, "2026-12");
+  // A bad date falls back to the complete month too.
+  assert.equal(state.read("?date=2031-01", VERSIONS, range).date, "2026-11");
+});
+
+test("completeMonth is the month before the generated month", () => {
+  assert.equal(state.completeMonth("2026-12-13"), "2026-11");
+  assert.equal(state.completeMonth("2027-01-02"), "2026-12");
+  assert.equal(state.completeMonth(null), null);
+});
+
 test("state.read falls back on a bad date or type with a note", () => {
   const got = state.read("?date=2031-01&type=castle", VERSIONS, RANGE);
   assert.equal(got.date, "2026-12");

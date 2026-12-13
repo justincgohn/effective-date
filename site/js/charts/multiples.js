@@ -1,5 +1,6 @@
-// Small multiples: one panel per property type, one loan-term metric over the
-// full history, on a shared scale. The selected type is drawn in the accent.
+// Small multiples: one panel per property type, one loan-term metric from the
+// first month through the selected month, on a shared scale. Months after the
+// selected month are never drawn. The selected type is drawn in the accent.
 // Thin windows (fewer than the minimum loans) leave a gap.
 
 import { TYPES } from "../state.js";
@@ -7,6 +8,23 @@ import { THIN_LOANS } from "../rules.js";
 import { motionMs, observeResize } from "./common.js";
 
 const parseMonth = (m) => new Date(`${m}-01T00:00:00Z`);
+
+/**
+ * The months and values each panel draws: every month from the first through
+ * `end`, inclusive. A thin window (fewer than THIN_LOANS loans) is null.
+ * Pure, so it can be tested without a DOM.
+ */
+export function panelData(loans, metric, end) {
+  const months = (loans.months || []).filter((m) => m <= end);
+  return TYPES.map((t) => {
+    const cells = (loans.types || {})[t.slug] || {};
+    const values = months.map((m) => {
+      const w = cells[m] && cells[m].window;
+      return w && w.n >= THIN_LOANS && typeof w[metric] === "number" ? w[metric] : null;
+    });
+    return { slug: t.slug, label: t.label, months, values };
+  });
+}
 
 /**
  * draw(el, {loans, metric, highlight, end, format, label})
@@ -19,7 +37,8 @@ export function draw(el, opts, { animate = true } = {}) {
 
   const { loans, metric, highlight, end } = opts;
   const fmt = opts.format || ((v) => `${v}`);
-  const months = loans.months;
+  const data = panelData(loans, metric, end);
+  const months = data[0].months.length ? data[0].months : [end];
   const width = Math.max(280, Math.floor(el.clientWidth || 640));
   const cols = width >= 720 ? 3 : 2;
   const gapX = width >= 720 ? 28 : 16;
@@ -33,11 +52,7 @@ export function draw(el, opts, { animate = true } = {}) {
 
   const panels = TYPES.map((t, i) => {
     const cells = (loans.types || {})[t.slug] || {};
-    const points = months.map((m) => {
-      const w = cells[m] && cells[m].window;
-      const v = w && w.n >= THIN_LOANS && typeof w[metric] === "number" ? w[metric] : null;
-      return { date: parseMonth(m), value: v };
-    });
+    const points = data[i].months.map((m, j) => ({ date: parseMonth(m), value: data[i].values[j] }));
     const atEnd = cells[end] && cells[end].window;
     const endValue = atEnd && atEnd.n >= THIN_LOANS && typeof atEnd[metric] === "number" ? atEnd[metric] : null;
     return { ...t, i, col: i % cols, row: Math.floor(i / cols), points, endValue, endN: atEnd ? atEnd.n : 0 };
@@ -47,7 +62,10 @@ export function draw(el, opts, { animate = true } = {}) {
   const [lo, hi] = vals.length ? d3.extent(vals) : [0, 1];
   const plotH = panelH - head - axisH;
   const y = d3.scaleLinear().domain([Math.min(0, lo), hi]).nice(3).range([plotH, 0]);
-  const x = d3.scaleUtc().domain([parseMonth(months[0]), parseMonth(months[months.length - 1])]).range([0, panelW]);
+  const x0 = parseMonth(months[0]);
+  // The domain ends at the selected month. A one-month view gets one month of width.
+  const x1 = months.length > 1 ? parseMonth(months[months.length - 1]) : d3.utcMonth.offset(x0, 1);
+  const x = d3.scaleUtc().domain([x0, x1]).range([0, panelW]);
 
   el.setAttribute("role", "img");
   if (opts.label) el.setAttribute("aria-label", opts.label);
@@ -61,7 +79,13 @@ export function draw(el, opts, { animate = true } = {}) {
 
   const line = d3.line().defined((p) => p.value !== null).x((p) => x(p.date)).y((p) => y(p.value));
   const yTicks = y.ticks(3);
-  const xYears = x.ticks(d3.utcYear.every(width >= 720 ? 4 : 5));
+  const spanYears = (x1 - x0) / (365.25 * 864e5);
+  const short = spanYears < 2;
+  const xYears = short
+    ? x.ticks(d3.utcMonth.every(spanYears < 0.75 && panelW >= 220 ? 3 : 6))
+    : x.ticks(d3.utcYear.every(Math.max(1, Math.ceil(spanYears / (width >= 720 ? 2.5 : 2)))));
+  const pad = short ? 26 : 14;
+  const tickText = short ? d3.utcFormat("%b %Y") : (d) => d.getUTCFullYear();
   const endX = x(parseMonth(end));
 
   const panel = svg.selectAll("g.panel").data(panels, (d) => d.slug).join((enter) => {
@@ -108,7 +132,7 @@ export function draw(el, opts, { animate = true } = {}) {
     const g = d3.select(this);
     g.selectAll("text").data(xYears).join("text")
       .attr("class", "tick-label").attr("y", 14).attr("text-anchor", "middle")
-      .attr("x", (d) => Math.min(panelW - 14, Math.max(14, x(d))))
-      .text((d) => d.getUTCFullYear());
+      .attr("x", (d) => Math.min(panelW - pad, Math.max(pad, x(d))))
+      .text(tickText);
   });
 }

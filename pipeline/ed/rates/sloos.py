@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import calendar
+
 from ed.rates import fedzip
 
 URL = "https://www.federalreserve.gov/releases/sloos/data/FRB_SLOOS_xml.zip"
@@ -25,15 +27,34 @@ LABELS = {
 }
 
 
+def survey_month_end(quarter_end: str) -> str:
+    """Date a quarterly value to the month end of its survey month.
+
+    The Fed runs the survey in January, April, July and October, the first
+    month of each quarter, but stamps the value with the quarter end. So
+    2026-12-31 (Q4) becomes 2026-10-31, the end of the October survey month.
+    """
+    year, month = int(quarter_end[:4]), int(quarter_end[5:7])
+    first = month - (month - 1) % 3
+    last_day = calendar.monthrange(year, first)[1]
+    return f"{year:04d}-{first:02d}-{last_day:02d}"
+
+
+def _redate(series: dict[str, dict]) -> dict[str, dict]:
+    for s in series.values():
+        s["dates"] = [survey_month_end(d) for d in s["dates"]]
+    return series
+
+
 def parse(raw: bytes) -> dict[str, dict]:
-    return fedzip.parse(
+    return _redate(fedzip.parse(
         raw, CODES, frequency="quarterly", source="sloos",
         unit="net percent", labels=LABELS,
-    )
+    ))
 
 
 def fetch() -> dict[str, dict]:
-    return fedzip.read(
+    return _redate(fedzip.read(
         URL, CODES, frequency="quarterly", source="sloos",
         unit="net percent", labels=LABELS,
-    )
+    ))

@@ -17,8 +17,17 @@ const THROUGH_KEY = { effr: "target" };
 export function sourceLines(manifest, keys) {
   const sources = manifest.sources || {};
   const through = manifest.data_through || {};
+  // One line per publication: "target" and "effr" are both the New York Fed's
+  // EFFR release (same URL), so only the first of them is listed.
+  const seen = new Set();
   return keys
     .filter((k) => sources[k])
+    .filter((k) => {
+      const id = sources[k].url || k;
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    })
     .map((k) => {
       const s = sources[k];
       const iso = through[THROUGH_KEY[k] || k];

@@ -195,8 +195,9 @@ export function context(data, sel) {
   const { manifest, rates, target, sloos, chgdel, ppi, loans } = data;
   const through = manifest.data_through || {};
   const monthEnd = series.monthEndIso(sel.date);
-  // In a month still under way, sentences name the last day with rates, not a future day.
-  const asOf = minDate(monthEnd, through.h15);
+  // Sentences name the date of the 10-year value shown: the last business day
+  // with a value on or before the month end, never a future day.
+  const asOf = series.dateOn(rates.ust_10y, monthEnd) || minDate(monthEnd, through.h15);
 
   const t = targetOn(target, monthEnd);
   const tYear = targetOn(target, series.shiftMonths(monthEnd, -12));
