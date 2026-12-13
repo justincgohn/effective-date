@@ -122,7 +122,9 @@ function fillCount(countEl, hiddenEl, n, what) {
   return shown;
 }
 
+// Empty a chart and drop its options, so its resize watcher has nothing to redraw.
 function clearChart(box) {
+  delete box.__chartOpts;
   box.replaceChildren();
   box.removeAttribute("role");
   box.removeAttribute("aria-label");
@@ -199,9 +201,12 @@ function renderPerUnit(sel, rows) {
     values, quartiles: q, unit,
     label: `Strip plot of annual operating expenses ${per} for ${properties(values.length)}: ${quartileWords(unit, q)}.`,
   });
-  if (out.beyond) {
+  const parts = [];
+  if (out.beyond) parts.push(`${properties(out.beyond)} above ${out.edge} ${per} ${out.beyond === 1 ? "is" : "are"} drawn at the right edge.`);
+  if (out.below) parts.push(`${properties(out.below)} below ${out.low} ${per} ${out.below === 1 ? "is" : "are"} drawn at the left edge.`);
+  if (parts.length) {
     beyondNote.hidden = false;
-    beyondNote.textContent = `${properties(out.beyond)} above ${out.edge} ${per} ${out.beyond === 1 ? "is" : "are"} drawn at the right edge. The scale stops at the 99th percentile.`;
+    beyondNote.textContent = `${parts.join(" ")} The scale runs from the 2.5th to the 97.5th percentile.`;
   }
 }
 
@@ -244,7 +249,13 @@ function renderRegions(sel) {
     ? `Median expense ratios ran from ${format.pct(lo.q[1], 1)} in the ${lo.label} to ${format.pct(hi.q[1], 1)} in the ${hi.label}`
     : "Expense ratio by region";
   const size = sel.size ? `, ${state.sizeLabel(sel.type, sel.size)}` : "";
-  $("regions-dek").textContent = `Securitized ${typeNoun(sel.type)}properties by Census region${size}, ${BASIS_WORDS[sel.basis]}, ${yearsText(sel.end)}. All four share one scale.${sel.region !== "all" ? ` The ${state.regionLabel(sel.region)} is the selected region.` : ""}`;
+  // Rows with no state, or a state outside the four regions, count nationwide only.
+  const national = stats.filter(app.cols, filterOf(sel, { region: null, state: null })).length;
+  const unplaced = national - panels.reduce((sum, p) => sum + p.values.length, 0);
+  const unplacedText = unplaced > 0
+    ? ` ${properties(unplaced)} with no reported state, or one outside the 50 states and DC, ${unplaced === 1 ? "is" : "are"} counted nationwide only.`
+    : "";
+  $("regions-dek").textContent = `Securitized ${typeNoun(sel.type)}properties by Census region${size}, ${BASIS_WORDS[sel.basis]}, ${yearsText(sel.end)}. All four share one scale.${sel.region !== "all" ? ` The ${state.regionLabel(sel.region)} is the selected region.` : ""}${unplacedText}`;
 }
 
 function renderMeta(sel) {
@@ -343,7 +354,12 @@ async function start() {
       navigate();
     });
   }
-  window.addEventListener("popstate", () => { applySearch(location.search); });
+  window.addEventListener("popstate", () => {
+    applySearch(location.search).catch((err) => {
+      status.textContent = "The data did not load. Reload the page to try again.";
+      console.error(err);
+    });
+  });
   cite.mount({ textEl: $("cite-text"), copyButton: $("cite-copy"), printButton: $("print"), statusEl: $("cite-status") });
 }
 

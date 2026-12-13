@@ -47,6 +47,20 @@ SIZE_BANDS: dict[str, list[tuple[str, int, int | None]]] = {
     ],
 }
 
+# Plausible annual operating expenses per sq ft, unit, site or room, by type
+# (low and high, inclusive). A per-unit figure outside its range is set to
+# missing; the row and its expense ratio are kept. See decision 0012.
+PER_UNIT_BOUNDS: dict[str, tuple[float, float]] = {
+    "office": (0.50, 60.0),
+    "retail": (0.50, 60.0),
+    "mixed-use": (0.50, 60.0),
+    "industrial": (0.20, 25.0),
+    "multifamily": (1_000.0, 50_000.0),
+    "self-storage": (100.0, 3_000.0),
+    "manufactured-housing": (200.0, 10_000.0),
+    "lodging": (3_000.0, 150_000.0),
+}
+
 BUILT_BANDS: list[tuple[str, int, int | None]] = [
     ("before 1980", 0, 1979),
     ("1980 to 1999", 1980, 1999),

@@ -52,12 +52,12 @@ def test_actual_year_is_statement_end_year():
 
 
 def test_per_unit_basis_by_type():
-    lo = prop(type_code="LO", sqft=None, units=200)
+    lo = prop(type_code="LO", sqft=None, units=100)
     mf = prop(type_code="MF", sqft=None, units=100)
     of = prop(type_code="OF", sqft=100_000)
     out = {r["type"]: r for r in expenses.rows([loan([lo]), loan([mf]), loan([of])], [])}
-    assert out["lodging"]["per_unit"] == 2000.0
-    assert out["lodging"]["size_band"] == "200 and over"
+    assert out["lodging"]["per_unit"] == 4000.0
+    assert out["lodging"]["size_band"] == "100 to 199"
     assert out["multifamily"]["per_unit"] == 4000.0
     assert out["multifamily"]["size_band"] == "100 to 249"
     assert out["office"]["per_unit"] == 4.0
@@ -121,12 +121,44 @@ def test_excluded_sub_property_skipped_before_portfolio_choice():
 
 
 def test_columnar_rounding():
-    r = expenses.rows([loan([prop(revenue_sec=3.0, opex_sec=1.0, sqft=7)])], [])
+    r = expenses.rows([loan([prop(revenue_sec=30.0, opex_sec=10.0, sqft=7)])], [])
     c = expenses.columnar(r)["columns"]
     assert c["ratio"] == [0.3333]
-    assert c["per_unit"] == [0.14]
+    assert c["per_unit"] == [1.43]
 
 
 def test_lodging_without_units_has_no_per_unit():
     r = expenses.rows([loan([prop(type_code="LO", sqft=None, units=None)])], [])[0]
     assert r["per_unit"] is None and r["size_band"] is None
+
+
+def _per_unit(type_code, size_key, size, opex, revenue=None):
+    kw = {"type_code": type_code, "opex_sec": float(opex),
+          "revenue_sec": float(revenue if revenue is not None else opex * 2)}
+    kw.update({"sqft": None, "units": None})
+    kw[size_key] = size
+    out = expenses.rows([loan([prop(**kw)])], [])
+    assert len(out) == 1, "the row and its ratio survive"
+    assert out[0]["ratio"] == 0.5
+    return out[0]["per_unit"]
+
+
+def test_per_unit_bounds_keep_values_at_each_bound():
+    # (type code, size field, low bound, high bound), annual, inclusive.
+    cases = [("OF", "sqft", 0.50, 60), ("RT", "sqft", 0.50, 60), ("MU", "sqft", 0.50, 60),
+             ("IN", "sqft", 0.20, 25), ("MF", "units", 1_000, 50_000),
+             ("SS", "units", 100, 3_000), ("MH", "units", 200, 10_000),
+             ("LO", "units", 3_000, 150_000)]
+    for code, key, low, high in cases:
+        assert _per_unit(code, key, 1_000, low * 1_000) == low, code
+        assert _per_unit(code, key, 1_000, high * 1_000) == high, code
+
+
+def test_per_unit_outside_bounds_is_null_but_row_kept():
+    cases = [("OF", "sqft", 0.49, 60.01), ("IN", "sqft", 0.19, 25.01),
+             ("MF", "units", 999, 50_001), ("SS", "units", 4, 3_001),
+             ("MH", "units", 199, 10_001), ("LO", "units", 2_999, 150_001),
+             ("MU", "sqft", 0.49, 14_290)]
+    for code, key, low, high in cases:
+        assert _per_unit(code, key, 1_000, low * 1_000) is None, code
+        assert _per_unit(code, key, 1_000, high * 1_000) is None, code

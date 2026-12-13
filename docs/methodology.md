@@ -32,6 +32,8 @@ A throwaway script rebuilt the cell from the stored property statements: one rec
 
 The difference is in the fifth decimal. `expenses.json` stores each ratio rounded to four places. The page shows the ratio to one decimal of a percent (45.7%), so the two match to the displayed precision.
 
+Expenses per sq ft, unit, site or room outside a plausible range for the property type are set to missing; the row and its ratio are kept. See decision 0012.
+
 ### What the first hand check and review caught
 
 The first build of version 2026-12 failed the hand check. Two faults were found and fixed before the version was published.

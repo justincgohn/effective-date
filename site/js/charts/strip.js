@@ -5,9 +5,26 @@
 
 import * as format from "../format.js";
 import { motionMs, observeResize } from "./common.js";
+import { quantiles } from "../stats.js";
 
 const isNum = (x) => typeof x === "number" && Number.isFinite(x);
-const textWidth = (text, px = 12) => text.length * px * 0.56;
+const LABEL_GAP = 6;
+
+// Width of a label in px, measured in the chart's own font; an estimate
+// when there is no SVG to measure in.
+function textWidth(text, svg, cls = "label") {
+  const node = svg && svg.node && svg.node();
+  if (node && typeof node.appendChild === "function") {
+    const probe = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    probe.setAttribute("class", cls);
+    probe.textContent = text;
+    node.appendChild(probe);
+    const w = probe.getComputedTextLength();
+    probe.remove();
+    if (w > 0) return w;
+  }
+  return text.length * 12 * 0.56;
+}
 
 // Format a value for its unit: "ratio" (a fraction), "sqft", "units" or "rooms" (dollars).
 export function formatValue(unit, v) {
@@ -25,33 +42,62 @@ function tickText(unit, v) {
 
 /**
  * The x domain for a set of values. Ratios always run 0 to 100%. Dollar
- * figures run from 0 to the 99th percentile, so a few extreme filings do not
- * flatten the rest; a subject outside that range widens it.
+ * figures run from the 2.5th to the 97.5th percentile, so a few extreme
+ * filings do not flatten the rest; a subject outside that range widens it.
  */
-export function domainFor(unit, values, p99, subject) {
+export function domainFor(unit, values, subject) {
   if (unit === "ratio") return [0, 1];
-  let hi = isNum(p99) && p99 > 0 ? p99 : Math.max(1, ...values.filter(isNum));
-  if (subject && isNum(subject.value) && subject.value > hi) hi = subject.value;
-  return [0, hi * 1.04];
+  let [lo, hi] = quantiles(values, [0.025, 0.975]);
+  if (!isNum(lo) || !isNum(hi)) return [0, 1];
+  if (subject && isNum(subject.value)) {
+    lo = Math.min(lo, subject.value);
+    hi = Math.max(hi, subject.value);
+  }
+  if (hi <= lo) return [Math.max(0, lo * 0.9), hi * 1.1 || 1];
+  return [lo, hi];
 }
 
-// Clamp a label's center so its text stays inside [0, width].
-const clampCenter = (x, text, width) => {
-  const half = textWidth(text) / 2;
-  return Math.min(width - half, Math.max(half, x));
-};
+// How many values sit below and beyond a domain (drawn pinned at its ends).
+export function edgeCounts(values, domain) {
+  let below = 0;
+  let beyond = 0;
+  for (const v of values) {
+    if (!isNum(v)) continue;
+    if (v < domain[0]) below += 1;
+    else if (v > domain[1]) beyond += 1;
+  }
+  return { below, beyond };
+}
+
+/**
+ * Place the 25th label (end-anchored, left of its mark) and the 75th label
+ * (start-anchored, right of its mark) inside [0, width]. When the two would
+ * touch, the 75th label drops to a second row. x1, x3: mark positions;
+ * w1, w3: label widths. Returns {p25: {x, row}, p75: {x, row}, rows}.
+ */
+export function layoutQuartileLabels({ x1, x3, w1, w3, width, gap = LABEL_GAP }) {
+  const r1 = Math.min(width, Math.max(w1, x1 - 4));
+  const l3 = Math.max(0, Math.min(width - w3, x3 + 4));
+  const stack = r1 + gap > l3;
+  return { p25: { x: r1, row: 0 }, p75: { x: l3, row: stack ? 1 : 0 }, rows: stack ? 2 : 1 };
+}
 
 /**
  * draw(el, {values, quartiles, subject?, unit, domain?, compact?, label})
  * values: numbers. quartiles: [p25, p50, p75]. subject: {value, label?}.
  * unit: "ratio" | "sqft" | "units" | "rooms". domain: [lo, hi] to share a
  * scale across charts. compact: a smaller chart with only the median labeled.
- * Returns {beyond, edge}: how many dots sit past the scale, and its end.
+ * Returns {below, beyond, low, edge}: how many dots sit past each end of
+ * the scale, and the ends as text.
  */
 export function draw(el, opts, { animate = true } = {}) {
+  // A cleared chart has no options; its resize watcher must not redraw it.
+  if (!opts) return null;
   const d3 = globalThis.d3;
   el.__chartOpts = opts;
-  observeResize(el, () => draw(el, el.__chartOpts, { animate: false }));
+  observeResize(el, () => {
+    if (el.__chartOpts) draw(el, el.__chartOpts, { animate: false });
+  });
 
   const { values, quartiles, subject, unit, compact } = opts;
   const [q1, q2, q3] = quartiles;
@@ -60,14 +106,12 @@ export function draw(el, opts, { animate = true } = {}) {
   const rowH = 16;
   const top = rowH + (hasSubject ? rowH : 0) + 4;
   const bandH = compact ? 30 : 46;
-  const below = compact ? 4 : rowH + 6;
   const axisH = 20;
-  const height = top + bandH + below + axisH;
 
-  const domain = opts.domain || domainFor(unit, values, d3.quantile(Float64Array.from(values).sort(), 0.99), subject);
+  const domain = opts.domain || domainFor(unit, values, subject);
   const x = d3.scaleLinear().domain(domain).range([0, width]);
   const cx = (v) => x(Math.min(domain[1], Math.max(domain[0], v)));
-  const beyond = values.filter((v) => v > domain[1]).length;
+  const { below: under, beyond } = edgeCounts(values, domain);
 
   el.setAttribute("role", "img");
   if (opts.label) el.setAttribute("aria-label", opts.label);
@@ -82,6 +126,20 @@ export function draw(el, opts, { animate = true } = {}) {
     svg.append("g").attr("class", "subject");
     svg.append("g").attr("class", "x axis");
   }
+  const ok = isNum(q1) && isNum(q2) && isNum(q3);
+  const clampCenter = (cxv, text, cls) => {
+    const half = textWidth(text, svg, cls) / 2;
+    return Math.min(width - half, Math.max(half, cxv));
+  };
+
+  // The 25th and 75th labels go below the band, on two rows if they would touch.
+  const t1 = ok ? `25th ${formatValue(unit, q1)}` : "";
+  const t3 = ok ? `75th ${formatValue(unit, q3)}` : "";
+  const placed = ok && !compact
+    ? layoutQuartileLabels({ x1: cx(q1), x3: cx(q3), w1: textWidth(t1, svg), w3: textWidth(t3, svg), width })
+    : null;
+  const below = compact ? 4 : rowH * (placed ? placed.rows : 1) + 6;
+  const height = top + bandH + below + axisH;
   svg.attr("width", width).attr("height", height).attr("viewBox", `0 0 ${width} ${height}`);
   const ms = animate && !first ? motionMs() : 0;
   const t = svg.transition().duration(ms).ease(d3.easeCubicOut);
@@ -98,7 +156,6 @@ export function draw(el, opts, { animate = true } = {}) {
   }
   svg.select("path.dots").attr("d", path).attr("fill", "var(--ink-faint)").attr("fill-opacity", compact ? 0.4 : 0.32);
 
-  const ok = isNum(q1) && isNum(q2) && isNum(q3);
   svg.select("rect.iqr")
     .attr("y", top).attr("height", bandH)
     .attr("fill", "var(--accent)").attr("fill-opacity", ok ? 0.08 : 0)
@@ -117,15 +174,15 @@ export function draw(el, opts, { animate = true } = {}) {
     .transition(t).attr("x1", (d) => cx(d.v)).attr("x2", (d) => cx(d.v));
 
   // The median is labeled above the band; the 25th and 75th below it, set
-  // outward from their marks so the two never overlap.
+  // outward from their marks, as placed above.
   const labels = marks.filter((d) => d.strong || !compact).map((d) => {
-    const text = `${d.name} ${formatValue(unit, d.v)}`;
-    if (d.strong) return { ...d, text, x: clampCenter(cx(d.v), text, width), y: top - 7, anchor: "middle" };
-    const w = textWidth(text);
+    if (d.strong) {
+      const text = `${d.name} ${formatValue(unit, d.v)}`;
+      return { ...d, text, x: clampCenter(cx(d.v), text, "label-strong"), y: top - 7, anchor: "middle" };
+    }
     const left = d.key === "p25";
-    let lx = cx(d.v) + (left ? -4 : 4);
-    lx = left ? Math.max(w, lx) : Math.min(width - w, lx);
-    return { ...d, text, x: lx, y: top + bandH + 15, anchor: left ? "end" : "start" };
+    const spot = left ? placed.p25 : placed.p75;
+    return { ...d, text: left ? t1 : t3, x: spot.x, y: top + bandH + 15 + spot.row * rowH, anchor: left ? "end" : "start" };
   });
   qg.selectAll("text").data(labels, (d) => d.key).join("text")
     .attr("class", (d) => (d.strong ? "label-strong" : "label"))
@@ -146,7 +203,7 @@ export function draw(el, opts, { animate = true } = {}) {
   sg.selectAll("text").data(subj).join("text")
     .attr("class", "label-compare").attr("text-anchor", "middle").attr("y", rowH - 3)
     .text((d) => `${d.label || "Subject"} ${formatValue(unit, d.value)}`)
-    .attr("x", (d) => clampCenter(sx, `${d.label || "Subject"} ${formatValue(unit, d.value)}`, width));
+    .attr("x", (d) => clampCenter(sx, `${d.label || "Subject"} ${formatValue(unit, d.value)}`, "label-compare"));
 
   const ticks = x.ticks(width < 420 ? 4 : 6).filter((v) => v >= domain[0] && v <= domain[1]);
   const axis = d3.axisBottom(x).tickValues(ticks).tickFormat((v) => tickText(unit, v)).tickSizeOuter(0).tickPadding(5);
@@ -155,6 +212,6 @@ export function draw(el, opts, { animate = true } = {}) {
   svg.select("g.x").selectAll(".tick text")
     .attr("text-anchor", (v, i, nodes) => (x(v) < 12 ? "start" : x(v) > width - 24 && i === nodes.length - 1 ? "end" : "middle"));
   if (ms === 0) d3.timerFlush();
-  // Dots past the scale sit at its right edge; the caller says how many.
-  return { beyond, edge: formatValue(unit, domain[1]) };
+  // Dots past the scale sit pinned at its ends; the caller says how many.
+  return { below: under, beyond, low: formatValue(unit, domain[0]), edge: formatValue(unit, domain[1]) };
 }

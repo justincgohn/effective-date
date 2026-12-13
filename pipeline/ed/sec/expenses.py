@@ -40,6 +40,10 @@ def _row(p, basis, year, revenue, opex):
     if built is not None and built < 1800:
         built = None
     state = p.get("state")
+    per_unit = opex / size if size else None
+    low, high = config.PER_UNIT_BOUNDS[slug]
+    if per_unit is not None and not low <= per_unit <= high:
+        per_unit = None
     return {
         "type": slug,
         "region": config.REGION_OF_STATE.get(state),
@@ -49,7 +53,7 @@ def _row(p, basis, year, revenue, opex):
         "basis": basis,
         "year": year,
         "ratio": ratio,
-        "per_unit": opex / size if size else None,
+        "per_unit": per_unit,
     }
 
 
