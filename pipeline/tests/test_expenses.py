@@ -1,0 +1,96 @@
+import datetime as dt
+
+from ed.sec import expenses
+
+COLS = ["type", "region", "state", "size_band", "built_band", "basis", "year", "ratio", "per_unit"]
+
+
+def prop(**kw):
+    base = {"prop_seq": 1, "type_code": "OF", "state": "TX", "sqft": 100_000,
+            "units": None, "year_built": 1985, "revenue_sec": 1_000_000.0,
+            "opex_sec": 400_000.0, "excluded": False}
+    base.update(kw)
+    return base
+
+
+def loan(props=None, **kw):
+    base = {"securitized": dt.date(2024, 5, 1), "excluded": False,
+            "props": props if props is not None else [prop()]}
+    base.update(kw)
+    return base
+
+
+def stmt(**kw):
+    base = {"type_code": "OF", "state": "TX", "sqft": 100_000, "units": None,
+            "year_built": 1985, "revenue_recent": 1_000_000.0, "opex_recent": 400_000.0,
+            "fin_start": "2023-01-01", "fin_end": "2023-12-31", "excluded": False}
+    base.update(kw)
+    return base
+
+
+def test_ratio_bounds_drop_outliers():
+    ls = [loan([prop(opex_sec=40_000.0)]), loan([prop(opex_sec=1_000_001.0)]),
+          loan([prop(opex_sec=50_000.0)]), loan([prop(opex_sec=1_000_000.0)])]
+    out = expenses.rows(ls, [])
+    assert sorted(r["ratio"] for r in out) == [0.05, 1.0]
+
+
+def test_partial_period_dropped():
+    ss = [stmt(fin_start="2023-01-01", fin_end="2023-06-30"),
+          stmt(fin_start="2023-01-01", fin_end="2023-12-31"),
+          stmt(fin_start="2022-01-01", fin_end="2023-12-31"),
+          stmt(fin_start=None)]
+    out = expenses.rows([], ss)
+    assert len(out) == 1 and out[0]["basis"] == "A"
+
+
+def test_actual_year_is_statement_end_year():
+    out = expenses.rows([], [stmt(fin_start="2023-07-01", fin_end="2024-06-30")])
+    assert out[0]["year"] == 2024
+    assert expenses.rows([loan()], [])[0]["year"] == 2024
+    assert expenses.rows([loan()], [])[0]["basis"] == "U"
+
+
+def test_per_unit_basis_by_type():
+    lo = prop(type_code="LO", sqft=None, units=200)
+    mf = prop(type_code="MF", sqft=None, units=100)
+    of = prop(type_code="OF", sqft=100_000)
+    out = {r["type"]: r for r in expenses.rows([loan([lo]), loan([mf]), loan([of])], [])}
+    assert out["lodging"]["per_unit"] == 2000.0
+    assert out["lodging"]["size_band"] == "200 and over"
+    assert out["multifamily"]["per_unit"] == 4000.0
+    assert out["multifamily"]["size_band"] == "100 to 249"
+    assert out["office"]["per_unit"] == 4.0
+    assert out["office"]["size_band"] == "100,000 to 249,999"
+    assert out["office"]["built_band"] == "1980 to 1999"
+    assert out["office"]["region"] == "South"
+
+
+def test_no_identifiers_in_columnar():
+    c = expenses.columnar(expenses.rows([loan()], [stmt()]))
+    assert list(c["columns"]) == COLS
+    assert c["rows"] == 2 and c["years"] == [2023, 2024]
+    assert all(len(v) == 2 for v in c["columns"].values())
+    assert c["columns"]["ratio"] == [0.4, 0.4]
+
+
+def test_defeased_left_out():
+    ls = [loan(excluded=True), loan([prop(excluded=True)]), loan()]
+    ss = [stmt(excluded=True), stmt()]
+    assert len(expenses.rows(ls, ss)) == 2
+
+
+def test_empty_input():
+    c = expenses.columnar(expenses.rows([], []))
+    assert c["years"] == [None, None] and c["rows"] == 0
+    assert list(c["columns"]) == COLS and all(v == [] for v in c["columns"].values())
+
+
+def test_portfolio_rule_and_missing_size():
+    total = prop(prop_seq=1, revenue_sec=9e6, opex_sec=3e6)
+    subs = [prop(prop_seq=2, sqft=None), prop(prop_seq=3, opex_sec=500_000.0)]
+    out = expenses.rows([loan([total, *subs])], [])
+    assert sorted(r["ratio"] for r in out) == [0.4, 0.5]
+    assert any(r["per_unit"] is None and r["size_band"] is None for r in out)
+    nosub = expenses.rows([loan([total, prop(prop_seq=2, opex_sec=None)])], [])
+    assert [round(r["ratio"], 4) for r in nosub] == [0.3333]

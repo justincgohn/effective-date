@@ -1,0 +1,100 @@
+"""Operating expense rows: underwritten (U) and actual (A) ratios."""
+
+import datetime as dt
+
+from ed import config
+
+KEPT = {"office", "retail", "industrial", "multifamily", "lodging",
+        "mixed-use", "self-storage", "manufactured-housing"}
+SQFT_TYPES = {"office", "retail", "industrial", "mixed-use"}
+COLUMNS = ["type", "region", "state", "size_band", "built_band",
+           "basis", "year", "ratio", "per_unit"]
+MONTH_DAYS = 365.25 / 12
+
+
+def _band(bands, value):
+    if value is None:
+        return None
+    for label, low, high in bands:
+        if value >= low and (high is None or value <= high):
+            return label
+    return None
+
+
+def _row(p, basis, year, revenue, opex):
+    slug = config.TYPE_MAP.get(p.get("type_code"))
+    if slug not in KEPT or not revenue or opex is None or revenue <= 0:
+        return None
+    ratio = opex / revenue
+    if ratio < 0.05 or ratio > 1.00:
+        return None
+    if slug in SQFT_TYPES:
+        size, key = p.get("sqft"), "sqft"
+    elif slug == "lodging":
+        size, key = p.get("units"), "rooms"
+    else:
+        size, key = p.get("units"), "units"
+    if not size or size <= 0:
+        size = None
+    state = p.get("state")
+    return {
+        "type": slug,
+        "region": config.REGION_OF_STATE.get(state),
+        "state": state,
+        "size_band": _band(config.SIZE_BANDS[key], size),
+        "built_band": _band(config.BUILT_BANDS, p.get("year_built")),
+        "basis": basis,
+        "year": year,
+        "ratio": ratio,
+        "per_unit": opex / size if size else None,
+    }
+
+
+def _underwritten_props(props):
+    live = [p for p in props if not p.get("excluded")]
+    subs = [p for p in live if (p.get("prop_seq") or 1) >= 2
+            and p.get("revenue_sec") and p.get("opex_sec") is not None]
+    if subs:
+        return subs
+    return [p for p in live if (p.get("prop_seq") or 1) == 1]
+
+
+def _months(start, end):
+    s, e = dt.date.fromisoformat(start), dt.date.fromisoformat(end)
+    return ((e - s).days + 1) / MONTH_DAYS
+
+
+def rows(unique_loans, statements):
+    out = []
+    for ln in unique_loans:
+        if ln.get("excluded"):
+            continue
+        year = ln["securitized"].year
+        for p in _underwritten_props(ln.get("props") or []):
+            r = _row(p, "U", year, p.get("revenue_sec"), p.get("opex_sec"))
+            if r:
+                out.append(r)
+    for s in statements:
+        if s.get("excluded") or not s.get("fin_start") or not s.get("fin_end"):
+            continue
+        if not 11.5 <= _months(s["fin_start"], s["fin_end"]) <= 12.5:
+            continue
+        year = int(s["fin_end"][:4])
+        r = _row(s, "A", year, s.get("revenue_recent"), s.get("opex_recent"))
+        if r:
+            out.append(r)
+    return out
+
+
+def columnar(rows_):
+    cols = {c: [] for c in COLUMNS}
+    for r in rows_:
+        for c in COLUMNS:
+            v = r[c]
+            if c == "ratio":
+                v = round(v, 4)
+            elif c == "per_unit" and v is not None:
+                v = round(v, 2)
+            cols[c].append(v)
+    years = [min(cols["year"]), max(cols["year"])] if rows_ else [None, None]
+    return {"years": years, "columns": cols, "rows": len(rows_)}
