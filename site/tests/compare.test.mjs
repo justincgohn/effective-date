@@ -55,6 +55,8 @@ test("compare rejects impossible inputs", () => {
     { ...SUBJECT, expenses: "-1" },
     { ...SUBJECT, expenses: "1,200,000" }, // ratio over 100%
     { ...SUBJECT, expenses: "12abc" },
+    { ...SUBJECT, expenses: "0" }, // ratio of 0%
+    { ...SUBJECT, expenses: "49,999" }, // ratio under 5%
     { ...SUBJECT, size: "0" },
     { ...SUBJECT, size: "-40" },
     { ...SUBJECT, size: "many" },
@@ -77,6 +79,21 @@ test("compare reports the reason for each rejection", () => {
   assert.match(compare.validate({ ...SUBJECT, revenue: "" }).message, /revenue/i);
   assert.match(compare.validate({ ...SUBJECT, expenses: "1,200,000" }).message, /100%/);
   assert.match(compare.validate({ ...SUBJECT, state: "PR" }).message, /Census region/);
+});
+
+test("compare rejects a ratio under 5%, which the data drops as a reporting error", () => {
+  const low = compare.validate({ ...SUBJECT, expenses: "40,000" });
+  assert.equal(low.ok, false);
+  assert.match(low.message, /under 5%/);
+  assert.match(low.message, /reporting errors/);
+  // The pipeline keeps 5% itself (it drops ratio < 0.05).
+  assert.equal(compare.validate({ ...SUBJECT, expenses: "50,000" }).ok, true);
+});
+
+test("messages and the paragraph use curly apostrophes", () => {
+  assert.equal(compare.validate({ ...SUBJECT, revenue: "" }).message, "Enter the subject’s annual revenue.");
+  const text = compare.paragraph(compare.run(paragraphFixture(), SUBJECT, PAGE));
+  assert.ok(!text.includes("'"), text);
 });
 
 test("compare accepts commas, a leading $ and a blank size", () => {
@@ -186,7 +203,7 @@ test("paragraph matches template", () => {
   assert.equal(result.perUnitPct, 3);
   assert.equal(
     compare.paragraph(result),
-    "The subject's operating expense ratio of 38.0% falls at the 48th percentile of 40 securitized multifamily properties in the South with 100 to 249 units (underwritten basis, years 2023 to 2025, SEC filings through December 8, 2026). Its expenses of $2,533 per unit fall at the 3rd percentile of the 39 of these properties with a usable size. There were too few comparable properties in Texas, so the set was widened to the South.",
+    "The subject’s operating expense ratio of 38.0% falls at the 48th percentile of 40 securitized multifamily properties in the South with 100 to 249 units (underwritten basis, years 2023 to 2025, SEC filings through December 8, 2026). Its expenses of $2,533 per unit fall at the 3rd percentile of the 39 of these properties with a usable size. There were too few comparable properties in Texas, so the set was widened to the South.",
   );
   assert.equal(
     compare.setLine(result),
@@ -201,7 +218,7 @@ test("paragraph with no size compares the ratio only", () => {
   assert.equal(result.n, 50);
   assert.equal(
     compare.paragraph(result),
-    "The subject's operating expense ratio of 38.0% falls at the 38th percentile of 50 securitized multifamily properties in the South (underwritten basis, years 2023 to 2025, SEC filings through December 8, 2026). There were too few comparable properties in Texas, so the set was widened to the South.",
+    "The subject’s operating expense ratio of 38.0% falls at the 38th percentile of 50 securitized multifamily properties in the South (underwritten basis, years 2023 to 2025, SEC filings through December 8, 2026). There were too few comparable properties in Texas, so the set was widened to the South.",
   );
 });
 
@@ -216,6 +233,45 @@ test("paragraph says plainly when the set stays too small", () => {
     compare.paragraph(result),
     "There are too few comparable securitized properties to place the subject. The widest set tried has 12 multifamily properties in the South (underwritten basis, years 2021 to 2025, SEC filings through December 8, 2026). A percentile needs at least 30.",
   );
+});
+
+test("a subject above or below every comparable property says so in words", () => {
+  const data = paragraphFixture();
+  // Ratios run 0.20 to 0.59 and per unit $2,500 to $4,450.
+  const high = compare.run(data, { ...SUBJECT, expenses: "700,000" }, PAGE);
+  assert.equal(high.ratioPct, 100);
+  assert.equal(high.ratioPlace, "above");
+  assert.equal(high.perUnitPlace, "above");
+  assert.equal(
+    compare.paragraph(high),
+    "The subject’s operating expense ratio of 70.0% falls above every comparable property among 40 securitized multifamily properties in the South with 100 to 249 units (underwritten basis, years 2023 to 2025, SEC filings through December 8, 2026). Its expenses of $4,667 per unit fall above every comparable property among the 39 of these properties with a usable size. There were too few comparable properties in Texas, so the set was widened to the South.",
+  );
+  const low = compare.run(data, { ...SUBJECT, expenses: "100,000" }, PAGE);
+  assert.equal(low.ratioPct, 0);
+  assert.equal(low.ratioPlace, "below");
+  assert.match(compare.paragraph(low), /ratio of 10\.0% falls below every comparable property among 40 /);
+  assert.match(compare.paragraph(low), /Its expenses of \$667 per unit fall below every comparable property among the 39 /);
+  // Every property has a usable size: the short form.
+  const full = cols(repeat(40, (i) => ({ ratio: 0.2 + i / 100, per_unit: 3000 + i })));
+  const top = compare.run(full, { ...SUBJECT, state: "FL", expenses: "900,000" }, PAGE);
+  assert.match(compare.paragraph(top), /Its expenses of \$6,000 per unit fall above every comparable property\./);
+});
+
+test("percentiles short of a true extreme stay between 1st and 99th", () => {
+  const data = paragraphFixture();
+  // Tied with the highest ratio, 59%: at or below all 40, but not above them.
+  const tied = compare.run(data, { ...SUBJECT, expenses: "590,000" }, PAGE);
+  assert.equal(tied.ratioPct, 99);
+  assert.equal(tied.ratioPlace, null);
+  assert.match(compare.paragraph(tied), /falls at the 99th percentile of 40 /);
+  // Tied with the lowest of 301: 1 of 301 rounds to 0, shown as the 1st.
+  const many = cols([{ state: "FL", ratio: 0.2 }, ...repeat(300, { state: "FL", ratio: 0.5 })]);
+  const bottom = compare.run(many, { ...SUBJECT, state: "FL", size: "", expenses: "200,000" }, PAGE);
+  assert.equal(bottom.ratioPct, 1);
+  assert.equal(bottom.ratioPlace, null);
+  assert.equal(compare.placeWords(bottom.ratioPct, bottom.ratioPlace), "at the 1st percentile");
+  assert.equal(compare.placeWords(100, "above"), "above every comparable property");
+  assert.equal(compare.placeWords(0, "below"), "below every comparable property");
 });
 
 test("run returns the validation message and no paragraph for bad input", () => {
@@ -258,4 +314,92 @@ test("inputs never touch storage", () => {
     }
   }
   assert.deepEqual(touched, []);
+});
+
+// ---------- The panel ----------
+
+function fakeEl() {
+  const handlers = {};
+  return {
+    value: "", textContent: "", hidden: false, children: [],
+    classList: { toggle() {} },
+    addEventListener(type, fn) { (handlers[type] ||= []).push(fn); },
+    fire(type) { for (const fn of handlers[type] || []) fn({ preventDefault() {} }); },
+    replaceChildren(...nodes) { this.children = nodes; },
+    focus() {},
+  };
+}
+
+test("Clear resets the panel type to the page's current type", () => {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, "document");
+  globalThis.document = { createElement: () => ({ value: "", textContent: "" }) };
+  try {
+    const els = Object.fromEntries(
+      ["root", "form", "type", "state", "size", "sizeLabel", "revenue", "expenses", "clear", "message", "result", "setLine", "paragraph", "copy", "copyStatus"]
+        .map((k) => [k, fakeEl()]),
+    );
+    // A browser form reset puts each select on its first option and empties text.
+    els.form.reset = () => {
+      els.type.value = els.type.children[0].value;
+      els.state.value = "";
+      for (const k of ["size", "revenue", "expenses"]) els[k].value = "";
+    };
+    let page = "lodging";
+    const panel = compare.mountPanel(els, { pageType: () => page, onChange() {} });
+    assert.equal(els.type.value, "lodging");
+    assert.equal(els.sizeLabel.textContent, "Size, rooms");
+    els.type.value = "multifamily";
+    els.form.fire("submit");
+    assert.equal(panel.input().type, "multifamily");
+    page = "office";
+    els.clear.fire("click");
+    assert.equal(els.type.value, "office");
+    assert.equal(els.sizeLabel.textContent, "Size, sq ft");
+    assert.equal(panel.input(), null);
+    // The page's "all" is not a subject type: fall back to multifamily.
+    page = "all";
+    els.clear.fire("click");
+    assert.equal(els.type.value, "multifamily");
+  } finally {
+    if (saved) Object.defineProperty(globalThis, "document", saved);
+    else delete globalThis.document;
+  }
+});
+
+// ---------- Source checks: nothing sends or keeps the subject ----------
+
+const source = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const FORBIDDEN = /localStorage|sessionStorage|indexedDB|document\.cookie|\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource/;
+
+test("compare.js and expenses.js hold no storage, cookie or network calls", () => {
+  for (const path of ["../js/compare.js", "../js/expenses.js"]) {
+    const text = source(path);
+    assert.ok(!FORBIDDEN.test(text), `${path}: ${text.match(FORBIDDEN)}`);
+  }
+  // compare.js never touches the URL or history at all.
+  assert.ok(!/\bhistory\.|\blocation\b|pushState|replaceState/.test(source("../js/compare.js")));
+});
+
+test("the page URL and title are written from the page filters only", () => {
+  const text = source("../js/expenses.js");
+  const SUBJECT_WORDS = /panel|cmp|subject|revenue|expenses\b|result/;
+  const calls = text.split("\n").filter((line) => /pushState|replaceState/.test(line));
+  assert.equal(calls.length, 2, calls.join("\n"));
+  for (const line of calls) {
+    assert.match(line, /history\.(pushState|replaceState)\(null, "", (next|state\.writeExpenses\(\{ \.\.\.app\.sel, v: app\.v \}\))\);/, line);
+  }
+  const nextLine = text.split("\n").find((line) => /const next =/.test(line));
+  assert.equal(nextLine.trim(), "const next = state.writeExpenses({ ...app.sel, v: app.v });");
+  // app.sel is never filled from the panel.
+  for (const line of text.split("\n").filter((l) => /app\.sel(\.\w+)?\s*=[^=]/.test(l))) {
+    assert.ok(!SUBJECT_WORDS.test(line), line);
+  }
+  const title = text.split("\n").find((line) => /document\.title =/.test(line));
+  assert.equal(title.trim(), "document.title = `Effective Date: operating expenses, ${scopeText(sel)}`;");
+  // writeExpenses drops anything that is not a page filter.
+  const url = state.writeExpenses({
+    type: "office", region: "south", state: null, size: null, basis: "U", end: 2025, v: "2026-12",
+    revenue: 1_000_000, expenses: 400_000, subject: { state: "TX" },
+  });
+  assert.ok(!/revenue|expenses|subject|TX|1000000/.test(url), url);
 });

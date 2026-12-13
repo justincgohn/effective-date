@@ -153,6 +153,13 @@ function renderHeadline(sel, n, q) {
     : `${properties(n)} match${n === 1 ? "es" : ""} these filters${size}, ${BASIS_WORDS[sel.basis]}. A median needs at least ${stats.MIN_PROPERTIES}.`;
 }
 
+// Chart title words: "at the 48th percentile of 215 properties like it",
+// or "above all 215 properties like it" for a subject past every one.
+function standing(pct, place, n) {
+  if (place) return `${place} all ${properties(n)} like it`;
+  return `${compare.placeWords(pct, null)} of ${properties(n)} like it`;
+}
+
 // cmp: a compare result with enough properties, or null for the page filters.
 function renderRatio(sel, values, q, cmp) {
   const unit = "ratio";
@@ -169,13 +176,13 @@ function renderRatio(sel, values, q, cmp) {
   const dek = "Operating expenses over total revenue, one dot per property. The shaded band runs from the 25th to the 75th percentile; the brick line is the median.";
   if (cmp) {
     const ratio = format.pct(cmp.subject.ratio, 1);
-    $("ratio-title").textContent = `The subject's expense ratio of ${ratio} falls at the ${format.ordinal(cmp.ratioPct)} percentile of ${properties(values.length)} like it`;
+    $("ratio-title").textContent = `The subject’s expense ratio of ${ratio} falls ${standing(cmp.ratioPct, cmp.ratioPlace, values.length)}`;
     $("ratio-dek").textContent = `${dek} The slate blue diamond is the subject.`;
   } else {
     $("ratio-title").textContent = `The middle half of properties spent ${format.pct(q[0], 1)} to ${format.pct(q[2], 1)} of revenue on operating expenses`;
     $("ratio-dek").textContent = dek;
   }
-  const subjectWords = cmp ? ` The subject is at ${format.pct(cmp.subject.ratio, 1)}, the ${format.ordinal(cmp.ratioPct)} percentile.` : "";
+  const subjectWords = cmp ? ` The subject is at ${format.pct(cmp.subject.ratio, 1)}, ${compare.placeWords(cmp.ratioPct, cmp.ratioPlace)}.` : "";
   strip.draw(box, {
     values, quartiles: q, unit,
     subject: cmp ? { value: cmp.subject.ratio, label: "Subject" } : undefined,
@@ -216,12 +223,12 @@ function renderPerUnit(sel, rows, cmp) {
   const dek = `Annual operating expenses ${per}, one dot per property. The shaded band runs from the 25th to the 75th percentile.`;
   const amount = ranked ? `${strip.formatValue(unit, subjectValue)} ${per}` : "";
   if (ranked) {
-    $("unit-title").textContent = `The subject's expenses of ${amount} fall at the ${format.ordinal(cmp.perUnitPct)} percentile of ${properties(values.length)} like it`;
+    $("unit-title").textContent = `The subject’s expenses of ${amount} fall ${standing(cmp.perUnitPct, cmp.perUnitPlace, values.length)}`;
     $("unit-dek").textContent = `${dek} The slate blue diamond is the subject.`;
   } else {
     $("unit-title").textContent = `The median property spent ${strip.formatValue(unit, q[1])} ${per} on operating expenses`;
     $("unit-dek").textContent = cmp && subjectValue === null
-      ? `${dek} Enter the subject's size to mark it here.`
+      ? `${dek} Enter the subject’s size to mark it here.`
       : dek;
   }
   // The scale stays clipped to the set's 2.5th to 97.5th percentile; a
@@ -230,7 +237,7 @@ function renderPerUnit(sel, rows, cmp) {
   const out = strip.draw(box, {
     values, quartiles: q, unit, domain,
     subject: ranked ? { value: subjectValue, label: "Subject" } : undefined,
-    label: `Strip plot of annual operating expenses ${per} for ${properties(values.length)}: ${quartileWords(unit, q)}.${ranked ? ` The subject is at ${amount}, the ${format.ordinal(cmp.perUnitPct)} percentile.` : ""}`,
+    label: `Strip plot of annual operating expenses ${per} for ${properties(values.length)}: ${quartileWords(unit, q)}.${ranked ? ` The subject is at ${amount}, ${compare.placeWords(cmp.perUnitPct, cmp.perUnitPlace)}.` : ""}`,
   });
   const parts = [];
   if (out.beyond) parts.push(`${properties(out.beyond)} above ${out.edge} ${per} ${out.beyond === 1 ? "is" : "are"} drawn at the right edge.`);
@@ -290,7 +297,7 @@ function renderRegions(sel, subject) {
   const unplacedText = unplaced > 0
     ? ` ${properties(unplaced)} with no reported state, or one outside the 50 states and DC, ${unplaced === 1 ? "is" : "are"} counted nationwide only.`
     : "";
-  $("regions-dek").textContent = `Securitized ${typeNoun(sel.type)}properties by Census region${size}, ${BASIS_WORDS[sel.basis]}, ${yearsText(sel.end)}. All four share one scale.${sel.region !== "all" ? ` The ${state.regionLabel(sel.region)} is the selected region.` : ""}${subject === null ? "" : " The slate blue diamond marks the subject's ratio. These panels follow the filters above, not the comparison set."}${unplacedText}`;
+  $("regions-dek").textContent = `Securitized ${typeNoun(sel.type)}properties by Census region${size}, ${BASIS_WORDS[sel.basis]}, ${yearsText(sel.end)}. All four share one scale.${sel.region !== "all" ? ` The ${state.regionLabel(sel.region)} is the selected region.` : ""}${subject === null ? "" : " The slate blue diamond marks the subject’s ratio. These panels follow the filters above, not the comparison set."}${unplacedText}`;
 }
 
 function renderMeta(sel) {
@@ -419,7 +426,7 @@ async function start() {
     size: $("cmp-size"), sizeLabel: $("cmp-size-label"), revenue: $("cmp-revenue"), expenses: $("cmp-expenses"),
     clear: $("cmp-clear"), message: $("cmp-message"), result: $("cmp-result"), setLine: $("cmp-set"),
     paragraph: $("cmp-paragraph"), copy: $("cmp-copy"), copyStatus: $("cmp-copy-status"),
-  }, { defaultType: app.sel.type, onChange: render });
+  }, { pageType: () => app.sel.type, onChange: render });
 }
 
 start();

@@ -82,6 +82,15 @@ export function layoutQuartileLabels({ x1, x3, w1, w3, width, gap = LABEL_GAP })
   return { p25: { x: r1, row: 0 }, p75: { x: l3, row: stack ? 1 : 0 }, rows: stack ? 2 : 1 };
 }
 
+// The subject diamond's half width with its stroke. The x range is inset by
+// it, so a subject pinned at either end sits at the true end of the scale
+// and still draws whole.
+export const MARKER_RADIUS = 7;
+
+export function xRange(width) {
+  return [MARKER_RADIUS, width - MARKER_RADIUS];
+}
+
 /**
  * draw(el, {values, quartiles, subject?, unit, domain?, compact?, label})
  * values: numbers. quartiles: [p25, p50, p75]. subject: {value, label?}.
@@ -109,7 +118,7 @@ export function draw(el, opts, { animate = true } = {}) {
   const axisH = 20;
 
   const domain = opts.domain || domainFor(unit, values, subject);
-  const x = d3.scaleLinear().domain(domain).range([0, width]);
+  const x = d3.scaleLinear().domain(domain).range(xRange(width));
   const cx = (v) => x(Math.min(domain[1], Math.max(domain[0], v)));
   const { below: under, beyond } = edgeCounts(values, domain);
 
@@ -193,13 +202,12 @@ export function draw(el, opts, { animate = true } = {}) {
 
   const sg = svg.select("g.subject");
   const subj = hasSubject ? [subject] : [];
-  // Inset by the diamond's half width so a subject at either end stays whole.
-  const sx = hasSubject ? Math.min(width - 7, Math.max(7, cx(subject.value))) : 0;
+  const sx = hasSubject ? cx(subject.value) : 0;
   sg.selectAll("line").data(subj).join("line")
     .attr("x1", sx).attr("x2", sx).attr("y1", rowH + 2).attr("y2", top + bandH)
     .attr("stroke", "var(--compare)").attr("stroke-width", 2);
   sg.selectAll("path").data(subj).join("path")
-    .attr("d", `M${sx},${top + bandH / 2 - 6}l6,6l-6,6l-6,-6z`)
+    .attr("d", `M${sx},${top + bandH / 2 - 6}l6,6l-6,6l-6,-6z`) // 6px half width plus a 1.5px stroke
     .attr("fill", "var(--compare)").attr("stroke", "var(--paper)").attr("stroke-width", 1.5);
   sg.selectAll("text").data(subj).join("text")
     .attr("class", "label-compare").attr("text-anchor", "middle").attr("y", rowH - 3)

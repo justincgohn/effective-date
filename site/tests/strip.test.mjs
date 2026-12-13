@@ -46,3 +46,9 @@ test("edge counts say how many dots are pinned at each end", () => {
 test("draw does nothing without options, so a cleared chart cannot redraw", () => {
   assert.equal(strip.draw({}, undefined), null);
 });
+
+test("the x range is inset by the subject marker's half width", () => {
+  // A pinned subject then sits at the true end of the scale and draws whole.
+  assert.deepEqual(strip.xRange(640), [strip.MARKER_RADIUS, 640 - strip.MARKER_RADIUS]);
+  assert.equal(strip.MARKER_RADIUS, 7);
+});

@@ -95,16 +95,19 @@ export function validate(input = {}) {
   }
 
   const revenue = parseNumber(input.revenue, { money: true });
-  if (revenue.empty) return fail("Enter the subject's annual revenue.");
+  if (revenue.empty) return fail("Enter the subject’s annual revenue.");
   if (revenue.bad) return fail("Annual revenue must be a number, such as 1,250,000.");
   if (revenue.value <= 0) return fail("Annual revenue must be more than zero.");
 
   const expenses = parseNumber(input.expenses, { money: true });
-  if (expenses.empty) return fail("Enter the subject's annual operating expenses.");
+  if (expenses.empty) return fail("Enter the subject’s annual operating expenses.");
   if (expenses.bad) return fail("Annual operating expenses must be a number, such as 480,000.");
   if (expenses.value < 0) return fail("Annual operating expenses cannot be negative.");
   if (expenses.value > revenue.value) {
     return fail("Operating expenses are more than revenue, which is a ratio over 100%. Check both figures.");
+  }
+  if (expenses.value / revenue.value < MIN_RATIO) {
+    return fail("The expense ratio is under 5%. The data leaves out ratios that low as reporting errors, so there is nothing to compare it with. Check both figures.");
   }
 
   const word = { sqft: "square feet", units: "units", rooms: "rooms" }[measureOf(type)];
@@ -131,6 +134,9 @@ export function validate(input = {}) {
     },
   };
 }
+
+// The pipeline drops ratios under 5% as reporting errors (pipeline/ed/sec/expenses.py).
+const MIN_RATIO = 0.05;
 
 // ---------- Comparison set ----------
 
@@ -189,7 +195,9 @@ export function widen(cols, input, min = stats.MIN_PROPERTIES) {
  * {ok: false, message}. Otherwise the result carries the subject, the set
  * (filter, steps, n, rows), enough (n of at least 30), and when enough,
  * ratioPct and, with a size, perUnitN and perUnitPct (null when fewer than
- * 30 of the set have a usable size).
+ * 30 of the set have a usable size). ratioPlace and perUnitPlace are
+ * "above" or "below" when the subject is past every comparable property,
+ * else null.
  */
 export function run(cols, input, page) {
   const check = validate(input);
@@ -198,13 +206,39 @@ export function run(cols, input, page) {
   const set = widen(cols, { ...subject, basis: page.basis, end: page.end, first: page.first });
   const result = { ok: true, message: "", subject, ...set, enough: stats.visibleCell(set.n), through: page.through || null };
   if (!result.enough) return result;
-  result.ratioPct = stats.percentileRank(stats.pick(cols.ratio, set.rows), subject.ratio);
+  const ratio = rank(stats.pick(cols.ratio, set.rows), subject.ratio);
+  result.ratioPct = ratio.pct;
+  result.ratioPlace = ratio.place;
   if (subject.perUnit !== null) {
-    const values = stats.pick(cols.per_unit, set.rows);
+    const values = stats.pick(cols.per_unit, set.rows).filter(Number.isFinite);
     result.perUnitN = values.length;
-    result.perUnitPct = stats.visibleCell(values.length) ? stats.percentileRank(values, subject.perUnit) : null;
+    const unit = stats.visibleCell(values.length) ? rank(values, subject.perUnit) : { pct: null, place: null };
+    result.perUnitPct = unit.pct;
+    result.perUnitPlace = unit.place;
   }
   return result;
+}
+
+/**
+ * The subject's rank. 100 and 0 are kept for a subject above or below every
+ * value (place "above" or "below"); any other rank is held to 1 through 99,
+ * so a tie with the highest or lowest value never reads as an extreme.
+ */
+function rank(values, x) {
+  const v = values.filter(Number.isFinite);
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const y of v) { if (y < lo) lo = y; if (y > hi) hi = y; }
+  if (x > hi) return { pct: 100, place: "above" };
+  if (x < lo) return { pct: 0, place: "below" };
+  return { pct: Math.min(99, Math.max(1, stats.percentileRank(v, x))), place: null };
+}
+
+/** "at the 48th percentile", or "above every comparable property" at an extreme. */
+export function placeWords(pct, place) {
+  if (place === "above") return "above every comparable property";
+  if (place === "below") return "below every comparable property";
+  return `at the ${format.ordinal(pct)} percentile`;
 }
 
 // ---------- Words ----------
@@ -249,8 +283,10 @@ export function paragraph(result) {
     return `There are too few comparable securitized properties to place the subject. The widest set tried has ${count(result.n)} ${p.noun} ${result.n === 1 ? "property" : "properties"} in ${p.where}${size} ${scope}. A percentile needs at least ${stats.MIN_PROPERTIES}.`;
   }
 
+  // "falls at the 48th percentile of 40 ..." or "falls above every comparable property among 40 ...".
+  const among = (place) => (place ? "among" : "of");
   const out = [
-    `The subject's operating expense ratio of ${format.pct(s.ratio, 1)} falls at the ${format.ordinal(result.ratioPct)} percentile of ${count(result.n)} securitized ${p.noun} ${result.n === 1 ? "property" : "properties"} in ${p.where}${size} ${scope}.`,
+    `The subject’s operating expense ratio of ${format.pct(s.ratio, 1)} falls ${placeWords(result.ratioPct, result.ratioPlace)} ${among(result.ratioPlace)} ${count(result.n)} securitized ${p.noun} ${result.n === 1 ? "property" : "properties"} in ${p.where}${size} ${scope}.`,
   ];
   if (s.perUnit !== null) {
     const amount = `${formatValue(measureOf(s.type), s.perUnit)} ${perUnitLabel(s.type)}`;
@@ -258,9 +294,9 @@ export function paragraph(result) {
       const n = result.perUnitN;
       out.push(`Only ${count(n)} of these properties ${n === 1 ? "has" : "have"} a usable size, too few to place its expenses of ${amount}.`);
     } else if (result.perUnitN === result.n) {
-      out.push(`Its expenses of ${amount} fall at the ${format.ordinal(result.perUnitPct)} percentile.`);
+      out.push(`Its expenses of ${amount} fall ${placeWords(result.perUnitPct, result.perUnitPlace)}.`);
     } else {
-      out.push(`Its expenses of ${amount} fall at the ${format.ordinal(result.perUnitPct)} percentile of the ${count(result.perUnitN)} of these properties with a usable size.`);
+      out.push(`Its expenses of ${amount} fall ${placeWords(result.perUnitPct, result.perUnitPlace)} ${among(result.perUnitPlace)} the ${count(result.perUnitN)} of these properties with a usable size.`);
     }
   }
   out.push(...result.steps);
@@ -279,15 +315,21 @@ function option(value, text) {
 /**
  * Wire the compare form. `els` holds the panel's elements by role; see
  * expenses.html. The subject is held only in the form fields. onChange()
- * runs after Compare, Clear, or an edit once a subject is shown.
+ * runs after Compare, Clear, or an edit once a subject is shown. pageType()
+ * gives the page's current type, which the type field starts on and returns
+ * to on Clear.
  * Returns {input(), show(result)}: input() is the typed subject while one
  * is active, else null; show() fills the message, set line and paragraph.
  */
-export function mountPanel(els, { defaultType, onChange }) {
+export function mountPanel(els, { pageType, onChange }) {
   let active = false;
   const types = TYPES.filter((t) => t.slug !== "all");
   els.type.replaceChildren(...types.map((t) => option(t.slug, t.label)));
-  els.type.value = types.some((t) => t.slug === defaultType) ? defaultType : "multifamily";
+  const resetType = () => {
+    const page = pageType();
+    els.type.value = types.some((t) => t.slug === page) ? page : "multifamily";
+  };
+  resetType();
   const codes = Object.keys(STATE_NAMES).sort((a, b) => STATE_NAMES[a].localeCompare(STATE_NAMES[b]));
   els.state.replaceChildren(option("", "Choose a state"), ...codes.map((c) => option(c, STATE_NAMES[c])));
 
@@ -310,6 +352,7 @@ export function mountPanel(els, { defaultType, onChange }) {
   els.clear.addEventListener("click", () => {
     active = false;
     els.form.reset();
+    resetType();
     syncSize();
     onChange();
     els.revenue.focus();
