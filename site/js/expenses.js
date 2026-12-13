@@ -8,6 +8,7 @@ import * as data from "./data.js";
 import * as stats from "./stats.js";
 import * as cite from "./cite.js";
 import * as strip from "./charts/strip.js";
+import * as compare from "./compare.js";
 
 const $ = (id) => document.getElementById(id);
 const QS = [0.25, 0.5, 0.75];
@@ -21,7 +22,7 @@ function el(tag, attrs = {}, text) {
   return node;
 }
 
-const app = { versions: [], v: null, manifest: null, cols: null, years: null, defaultEnd: null, sel: null };
+const app = { versions: [], v: null, manifest: null, cols: null, years: null, defaultEnd: null, sel: null, panel: null };
 
 // ---------- Words for the selection ----------
 
@@ -152,9 +153,12 @@ function renderHeadline(sel, n, q) {
     : `${properties(n)} match${n === 1 ? "es" : ""} these filters${size}, ${BASIS_WORDS[sel.basis]}. A median needs at least ${stats.MIN_PROPERTIES}.`;
 }
 
-function renderRatio(sel, values, q) {
+// cmp: a compare result with enough properties, or null for the page filters.
+function renderRatio(sel, values, q, cmp) {
   const unit = "ratio";
-  const shown = fillCount($("ratio-count"), $("ratio-hidden"), values.length, `${scopeText(sel)}.`);
+  $("ratio-kicker").textContent = cmp ? "Expense ratio, subject and comparison set" : "Expense ratio";
+  const scope = cmp ? `Comparison set: ${compare.setScope(cmp)}` : scopeText(sel);
+  const shown = fillCount($("ratio-count"), $("ratio-hidden"), values.length, `${scope}.`);
   const box = $("ratio-chart");
   if (!shown) {
     $("ratio-title").textContent = "Too few properties to show the expense ratio";
@@ -162,16 +166,27 @@ function renderRatio(sel, values, q) {
     clearChart(box);
     return;
   }
-  $("ratio-title").textContent = `The middle half of properties spent ${format.pct(q[0], 1)} to ${format.pct(q[2], 1)} of revenue on operating expenses`;
-  $("ratio-dek").textContent = "Operating expenses over total revenue, one dot per property. The shaded band runs from the 25th to the 75th percentile; the brick line is the median.";
+  const dek = "Operating expenses over total revenue, one dot per property. The shaded band runs from the 25th to the 75th percentile; the brick line is the median.";
+  if (cmp) {
+    const ratio = format.pct(cmp.subject.ratio, 1);
+    $("ratio-title").textContent = `The subject's expense ratio of ${ratio} falls at the ${format.ordinal(cmp.ratioPct)} percentile of ${properties(values.length)} like it`;
+    $("ratio-dek").textContent = `${dek} The slate blue diamond is the subject.`;
+  } else {
+    $("ratio-title").textContent = `The middle half of properties spent ${format.pct(q[0], 1)} to ${format.pct(q[2], 1)} of revenue on operating expenses`;
+    $("ratio-dek").textContent = dek;
+  }
+  const subjectWords = cmp ? ` The subject is at ${format.pct(cmp.subject.ratio, 1)}, the ${format.ordinal(cmp.ratioPct)} percentile.` : "";
   strip.draw(box, {
     values, quartiles: q, unit,
-    label: `Strip plot of the expense ratio for ${properties(values.length)}: ${quartileWords(unit, q)}.`,
+    subject: cmp ? { value: cmp.subject.ratio, label: "Subject" } : undefined,
+    label: `Strip plot of the expense ratio for ${properties(values.length)}: ${quartileWords(unit, q)}.${subjectWords}`,
   });
 }
 
-function renderPerUnit(sel, rows) {
-  const per = state.perUnitLabel(sel.type);
+function renderPerUnit(sel, rows, cmp) {
+  // The compare panel's type drives the comparison set, so it sets the unit.
+  const type = cmp ? cmp.subject.type : sel.type;
+  const per = state.perUnitLabel(type);
   const box = $("unit-chart");
   const beyondNote = $("unit-beyond");
   beyondNote.hidden = true;
@@ -184,33 +199,52 @@ function renderPerUnit(sel, rows) {
     clearChart(box);
     return;
   }
-  const unit = state.measureOf(sel.type);
+  const unit = state.measureOf(type);
   const values = stats.pick(app.cols.per_unit, rows);
   const q = stats.quantiles(values, QS);
-  $("unit-kicker").textContent = `Expenses ${per}`;
-  const shown = fillCount($("unit-count"), $("unit-hidden"), values.length, `${scopeText(sel)}. Properties with no reported size are left out.`);
+  const subjectValue = cmp ? cmp.subject.perUnit : null;
+  const ranked = subjectValue !== null && typeof cmp.perUnitPct === "number";
+  $("unit-kicker").textContent = cmp ? `Expenses ${per}, subject and comparison set` : `Expenses ${per}`;
+  const scope = cmp ? `Comparison set: ${compare.setScope(cmp)}` : scopeText(sel);
+  const shown = fillCount($("unit-count"), $("unit-hidden"), values.length, `${scope}. Properties with no usable size are left out.`);
   if (!shown) {
     $("unit-title").textContent = `Too few properties to show expenses ${per}`;
     $("unit-dek").textContent = `Annual operating expenses ${per}, one dot per property.`;
     clearChart(box);
     return;
   }
-  $("unit-title").textContent = `The median property spent ${strip.formatValue(unit, q[1])} ${per} on operating expenses`;
-  $("unit-dek").textContent = `Annual operating expenses ${per}, one dot per property. The shaded band runs from the 25th to the 75th percentile.`;
+  const dek = `Annual operating expenses ${per}, one dot per property. The shaded band runs from the 25th to the 75th percentile.`;
+  const amount = ranked ? `${strip.formatValue(unit, subjectValue)} ${per}` : "";
+  if (ranked) {
+    $("unit-title").textContent = `The subject's expenses of ${amount} fall at the ${format.ordinal(cmp.perUnitPct)} percentile of ${properties(values.length)} like it`;
+    $("unit-dek").textContent = `${dek} The slate blue diamond is the subject.`;
+  } else {
+    $("unit-title").textContent = `The median property spent ${strip.formatValue(unit, q[1])} ${per} on operating expenses`;
+    $("unit-dek").textContent = cmp && subjectValue === null
+      ? `${dek} Enter the subject's size to mark it here.`
+      : dek;
+  }
+  // The scale stays clipped to the set's 2.5th to 97.5th percentile; a
+  // subject outside it is pinned at the edge with its value labeled.
+  const domain = ranked ? strip.domainFor(unit, values) : undefined;
   const out = strip.draw(box, {
-    values, quartiles: q, unit,
-    label: `Strip plot of annual operating expenses ${per} for ${properties(values.length)}: ${quartileWords(unit, q)}.`,
+    values, quartiles: q, unit, domain,
+    subject: ranked ? { value: subjectValue, label: "Subject" } : undefined,
+    label: `Strip plot of annual operating expenses ${per} for ${properties(values.length)}: ${quartileWords(unit, q)}.${ranked ? ` The subject is at ${amount}, the ${format.ordinal(cmp.perUnitPct)} percentile.` : ""}`,
   });
   const parts = [];
   if (out.beyond) parts.push(`${properties(out.beyond)} above ${out.edge} ${per} ${out.beyond === 1 ? "is" : "are"} drawn at the right edge.`);
   if (out.below) parts.push(`${properties(out.below)} below ${out.low} ${per} ${out.below === 1 ? "is" : "are"} drawn at the left edge.`);
+  if (ranked && domain && subjectValue > domain[1]) parts.push(`The subject, at ${amount}, is above the scale and drawn at the right edge.`);
+  if (ranked && domain && subjectValue < domain[0]) parts.push(`The subject, at ${amount}, is below the scale and drawn at the left edge.`);
   if (parts.length) {
     beyondNote.hidden = false;
     beyondNote.textContent = `${parts.join(" ")} The scale runs from the 2.5th to the 97.5th percentile.`;
   }
 }
 
-function renderRegions(sel) {
+// subject: the compare subject's ratio, marked when its type matches the page's.
+function renderRegions(sel, subject) {
   const box = $("regions");
   const unit = "ratio";
   const panels = state.REGIONS.map((r) => {
@@ -235,7 +269,8 @@ function renderRegions(sel) {
       note.hidden = true;
       strip.draw(chart, {
         values: p.values, quartiles: p.q, unit, compact: true, domain: [0, 1],
-        label: `Strip plot of the expense ratio in the ${p.label}, ${properties(p.values.length)}: ${quartileWords(unit, p.q)}.`,
+        subject: subject === null ? undefined : { value: subject, label: "Subject" },
+        label: `Strip plot of the expense ratio in the ${p.label}, ${properties(p.values.length)}: ${quartileWords(unit, p.q)}.${subject === null ? "" : ` The subject is at ${format.pct(subject, 1)}.`}`,
       });
     } else {
       note.textContent = "Too few properties to show.";
@@ -255,7 +290,7 @@ function renderRegions(sel) {
   const unplacedText = unplaced > 0
     ? ` ${properties(unplaced)} with no reported state, or one outside the 50 states and DC, ${unplaced === 1 ? "is" : "are"} counted nationwide only.`
     : "";
-  $("regions-dek").textContent = `Securitized ${typeNoun(sel.type)}properties by Census region${size}, ${BASIS_WORDS[sel.basis]}, ${yearsText(sel.end)}. All four share one scale.${sel.region !== "all" ? ` The ${state.regionLabel(sel.region)} is the selected region.` : ""}${unplacedText}`;
+  $("regions-dek").textContent = `Securitized ${typeNoun(sel.type)}properties by Census region${size}, ${BASIS_WORDS[sel.basis]}, ${yearsText(sel.end)}. All four share one scale.${sel.region !== "all" ? ` The ${state.regionLabel(sel.region)} is the selected region.` : ""}${subject === null ? "" : " The slate blue diamond marks the subject's ratio. These panels follow the filters above, not the comparison set."}${unplacedText}`;
 }
 
 function renderMeta(sel) {
@@ -269,20 +304,38 @@ function renderMeta(sel) {
     : "";
 }
 
+// The subject, if one is entered, ranked within the page's basis and years.
+function runCompare(sel) {
+  const raw = app.panel ? app.panel.input() : null;
+  if (!raw) return null;
+  const through = app.manifest.data_through && app.manifest.data_through.sec;
+  return compare.run(app.cols, raw, {
+    basis: sel.basis, end: sel.end, first: app.years[0], through: through ? format.longDate(through) : null,
+  });
+}
+
 function render() {
   const { sel } = app;
   const states = stateOptions(sel);
   syncControls(states);
-  const rows = stats.filter(app.cols, filterOf(sel));
-  const ratios = stats.pick(app.cols.ratio, rows);
-  const q = stats.quantiles(ratios, QS);
+  const result = runCompare(sel);
+  if (app.panel) app.panel.show(result);
+  // With a ranked subject, the two strips show its comparison set.
+  const cmp = result && result.ok && result.enough ? result : null;
+  const pageRows = stats.filter(app.cols, filterOf(sel));
+  const pageRatios = stats.pick(app.cols.ratio, pageRows);
+  const pageQ = stats.quantiles(pageRatios, QS);
+  const rows = cmp ? cmp.rows : pageRows;
+  const ratios = cmp ? stats.pick(app.cols.ratio, rows) : pageRatios;
+  const q = cmp ? stats.quantiles(ratios, QS) : pageQ;
   renderMeta(sel);
-  renderHeadline(sel, ratios.length, q);
-  renderRatio(sel, ratios, q);
-  renderPerUnit(sel, rows);
-  renderRegions(sel);
+  renderHeadline(sel, pageRatios.length, pageQ);
+  renderRatio(sel, ratios, q, cmp);
+  renderPerUnit(sel, rows, cmp);
+  const sameType = result && result.ok && result.subject.type === sel.type;
+  renderRegions(sel, sameType ? result.subject.ratio : null);
   const source = cite.expenseSource(app.manifest);
-  for (const id of ["ratio-source", "unit-source", "regions-source"]) $(id).textContent = source;
+  for (const id of ["ratio-source", "unit-source", "regions-source", "compare-source"]) $(id).textContent = source;
   $("cite-text").textContent = cite.expensesLine({ ...sel, v: app.v }, scopeText(sel));
   document.title = `Effective Date: operating expenses, ${scopeText(sel)}`;
 }
@@ -361,6 +414,12 @@ async function start() {
     });
   });
   cite.mount({ textEl: $("cite-text"), copyButton: $("cite-copy"), printButton: $("print"), statusEl: $("cite-status") });
+  app.panel = compare.mountPanel({
+    root: $("compare"), form: $("compare-form"), type: $("cmp-type"), state: $("cmp-state"),
+    size: $("cmp-size"), sizeLabel: $("cmp-size-label"), revenue: $("cmp-revenue"), expenses: $("cmp-expenses"),
+    clear: $("cmp-clear"), message: $("cmp-message"), result: $("cmp-result"), setLine: $("cmp-set"),
+    paragraph: $("cmp-paragraph"), copy: $("cmp-copy"), copyStatus: $("cmp-copy-status"),
+  }, { defaultType: app.sel.type, onChange: render });
 }
 
 start();

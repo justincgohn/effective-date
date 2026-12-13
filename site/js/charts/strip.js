@@ -193,7 +193,8 @@ export function draw(el, opts, { animate = true } = {}) {
 
   const sg = svg.select("g.subject");
   const subj = hasSubject ? [subject] : [];
-  const sx = hasSubject ? cx(subject.value) : 0;
+  // Inset by the diamond's half width so a subject at either end stays whole.
+  const sx = hasSubject ? Math.min(width - 7, Math.max(7, cx(subject.value))) : 0;
   sg.selectAll("line").data(subj).join("line")
     .attr("x1", sx).attr("x2", sx).attr("y1", rowH + 2).attr("y2", top + bandH)
     .attr("stroke", "var(--compare)").attr("stroke-width", 2);

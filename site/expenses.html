@@ -75,7 +75,7 @@
       </header>
 
       <section class="exhibit" aria-labelledby="ratio-title">
-        <p class="kicker">Expense ratio</p>
+        <p class="kicker" id="ratio-kicker">Expense ratio</p>
         <h2 class="exhibit-title" id="ratio-title">Expense ratio</h2>
         <p class="dek" id="ratio-dek"></p>
         <p class="count-line" id="ratio-count"></p>
@@ -103,8 +103,51 @@
         <p class="source-line" id="regions-source"></p>
       </section>
 
-      <!-- Compare a subject (Task 12) mounts here. -->
-      <div id="compare-mount"></div>
+      <section class="exhibit compare" id="compare" aria-labelledby="compare-title">
+        <p class="kicker">Compare a subject</p>
+        <h2 class="exhibit-title" id="compare-title">Place a subject property among comparable securitized properties</h2>
+        <p class="dek">Enter a property&rsquo;s type, state, size and annual figures. Its expense ratio and expenses per unit are ranked among properties of the same type in the same state and size band, using the basis and years chosen at the top of the page. When there are fewer than 30, the set widens one step at a time.</p>
+        <div class="compare-layout">
+          <p class="privacy-note" id="compare-privacy">Your numbers stay in this browser. Nothing is sent or saved.</p>
+          <form class="compare-form no-print" id="compare-form" autocomplete="off" novalidate aria-label="Subject property" aria-describedby="compare-privacy">
+            <div class="filter">
+              <label for="cmp-type">Property type</label>
+              <select id="cmp-type" class="filter-select"></select>
+            </div>
+            <div class="filter">
+              <label for="cmp-state">State</label>
+              <select id="cmp-state" class="filter-select"></select>
+            </div>
+            <div class="filter">
+              <label for="cmp-size" id="cmp-size-label">Size</label>
+              <input id="cmp-size" class="text-input" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="cmp-size-help">
+              <span class="field-help" id="cmp-size-help">Optional. Needed for expenses per unit.</span>
+            </div>
+            <div class="filter">
+              <label for="cmp-revenue">Annual revenue</label>
+              <input id="cmp-revenue" class="text-input" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="$">
+            </div>
+            <div class="filter">
+              <label for="cmp-expenses">Annual operating expenses</label>
+              <input id="cmp-expenses" class="text-input" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="$">
+            </div>
+            <div class="compare-actions">
+              <button type="submit" class="button button-strong">Compare</button>
+              <button type="button" class="button" id="cmp-clear">Clear</button>
+            </div>
+          </form>
+        </div>
+        <p class="compare-message" id="cmp-message" role="alert" hidden></p>
+        <div class="compare-result" id="cmp-result" aria-live="polite" hidden>
+          <p class="compare-set" id="cmp-set"></p>
+          <p class="compare-paragraph" id="cmp-paragraph"></p>
+          <div class="cite-actions no-print">
+            <button type="button" class="button" id="cmp-copy">Copy paragraph</button>
+            <span class="cite-status" id="cmp-copy-status" role="status"></span>
+          </div>
+        </div>
+        <p class="source-line" id="compare-source"></p>
+      </section>
 
       <aside class="exhibit caveats" aria-labelledby="caveats-title">
         <h2 class="exhibit-title" id="caveats-title">What these figures cover</h2>

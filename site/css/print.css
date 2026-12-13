@@ -106,3 +106,10 @@ a {
   padding-bottom: 0;
   break-inside: avoid;
 }
+
+/* The compare panel prints only its result, and only when there is one. */
+.compare:not(.has-subject),
+.compare .compare-layout,
+.compare .compare-message {
+  display: none !important;
+}
