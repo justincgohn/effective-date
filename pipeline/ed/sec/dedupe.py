@@ -5,8 +5,9 @@ repeats it in each filing. Rows come from the store, so each carries `trust`
 (CIK) and `filed` (ISO date). Nothing here drops excluded rows; the caller
 filters on `excluded` first.
 
-A key with any field missing is never collapsed. Such a row stays its own
-unique loan or statement.
+Loans join on any of three keys (see `groups`). A key with a field missing
+is not used; a row with no usable key stays its own loan. A statement key
+with a field missing is never collapsed.
 """
 
 from __future__ import annotations
@@ -62,18 +63,28 @@ def _first_props(props: list[dict]) -> dict:
     return first
 
 
-def unique_loans(loans: list[dict], props: list[dict]) -> list[UniqueLoan]:
-    """One record per real loan, however many trusts and filings repeat it.
+def asset_key(loan: dict) -> tuple | None:
+    """Trust, asset number and note rate.
 
-    `note_amount_sum` adds the original amount once per trust (its earliest
-    filing). `securitized` is the earliest filing date. Loan and first
-    property values (`first_prop`) come from the earliest filing.
+    The asset number alone is not enough: some trusts reuse a number for a
+    different loan in a later filing. The rate (two decimals) keeps those
+    apart, while a filing that corrects the origination date still joins.
     """
-    first = _first_props(props)
-    by_filing: dict = defaultdict(list)
-    for row in props:
-        by_filing[_filing_id(row)].append(row)
-    # Rows join one loan when they share any key (union-find).
+    if not loan.get("asset_number"):
+        return None
+    rate = loan.get("note_rate")
+    return ("asset", loan["trust"], loan["asset_number"],
+            None if rate is None else round(rate, 2))
+
+
+def groups(loans: list[dict], first: dict) -> list[list[dict]]:
+    """Loan rows grouped into real loans.
+
+    Rows are one loan when they share any of three keys: `loan_key`,
+    `ncf_key` or `asset_key`. Keys chain, so A and C
+    join when A shares one key with B and B another with C. `first` maps a
+    filing id to its first property row.
+    """
     parent = list(range(len(loans)))
 
     def find(i: int) -> int:
@@ -85,21 +96,36 @@ def unique_loans(loans: list[dict], props: list[dict]) -> list[UniqueLoan]:
     owner: dict = {}
     for i, row in enumerate(loans):
         fp = first.get(_filing_id(row))
-        # A trust's asset number names one loan in every filing it makes.
-        same_asset = ("asset", row["trust"], row["asset_number"])
-        for key in (loan_key(row, fp), ncf_key(row, fp), same_asset):
+        keys = [loan_key(row, fp), ncf_key(row, fp)]
+        keys.append(asset_key(row))
+        for key in keys:
             if key is None:
                 continue
             if key in owner:
                 parent[find(i)] = find(owner[key])
             else:
                 owner[key] = i
-    groups: dict = defaultdict(list)
+    out: dict = defaultdict(list)
     for i, row in enumerate(loans):
-        groups[find(i)].append(row)
+        out[find(i)].append(row)
+    return list(out.values())
 
+
+def unique_loans(loans: list[dict], props: list[dict]) -> list[UniqueLoan]:
+    """One record per real loan, however many trusts and filings repeat it.
+
+    `note_amount_sum` adds one original amount per trust (its earliest
+    filing, lowest asset number). A trust can list a note and its parts
+    under related numbers ("4", "4A2B", "4A2D"), so one amount per trust
+    avoids counting the same dollars twice. `securitized` is the earliest filing date. Loan and first
+    property values (`first_prop`) come from the earliest filing.
+    """
+    first = _first_props(props)
+    by_filing: dict = defaultdict(list)
+    for row in props:
+        by_filing[_filing_id(row)].append(row)
     out = []
-    for rows in groups.values():
+    for rows in groups(loans, first):
         rows = sorted(rows, key=lambda r: (r["filed"], r["trust"], r["asset_number"]))
         earliest = rows[0]
         per_trust: dict = {}

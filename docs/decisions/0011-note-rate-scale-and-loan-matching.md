@@ -23,12 +23,13 @@ The three scales do not overlap for any rate in that range, so the rule is safe 
 
 Loan matching, in `dedupe.unique_loans`: rows are one loan when they share any of three keys.
 
-1. The existing key: origination date, maturity, note rate and the first property's ZIP, type and size.
+1. The existing key: origination date, maturity, note rate and the first property's ZIP.
 2. Origination date, note rate and the first property's underwritten NCF rounded to the dollar. Maturity is left out because some filers report the fully extended date.
-3. The same trust and asset number, which names one loan in every filing that trust makes.
+3. The same trust, asset number and note rate (two decimals). The rate is needed because some trusts reuse an asset number for a different loan in a later filing (640 of 19,275 trust and asset pairs carry more than one origination date). Without it, one reused number chained seven unrelated loans into one.
 
 ## Consequences
 
-- Unique loans fell from 19,368 to 15,196 in version 2026-12.
+- Unique loans fell from 19,368 in the first build of version 2026-12. The count after the fix is in the changelog.
+- The note sum keeps one amount per trust. A trust can list a note and its parts ("4" at $41M, "4A2B" at $36M, "4A2D" at $5M), so summing every asset number would double count. A trust holding two separate notes of one loan is undercounted; the 98% floor does not catch that case.
 - Two unrelated loans with the same origination date, rate and NCF to the dollar would merge. That is unlikely enough to accept.
 - A loan whose filers disagree on rate or NCF still splits. The 98% floor in decision 0009 limits what such a split can do to LTV.

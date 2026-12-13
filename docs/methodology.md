@@ -32,13 +32,15 @@ A throwaway script rebuilt the cell from the stored property statements: one rec
 
 The difference is in the fifth decimal. `expenses.json` stores each ratio rounded to four places. The page shows the ratio to one decimal of a percent (45.7%), so the two match to the displayed precision.
 
-### What the first hand check caught
+### What the first hand check and review caught
 
 The first build of version 2026-12 failed the hand check. Two faults were found and fixed before the version was published.
 
 1. **Note rate scale.** Filers write the same rate three ways: 3.456 (percent), 0.03456 (decimal) and 0.0003456 (decimal divided by 100). The pipeline scaled only the first two. The third read as 0.03456%, which made implied whole-loan amounts 100 times too large. 599 of 122,717 stored loan rows were rescaled and 15 set to missing (rates of zero or outside 0.5% to 25%). See decision 0011.
-2. **Pari passu matching.** Each trust holding a note in a portfolio loan can list a different first property, so matching on the first property's ZIP code missed them. The same loan was counted once per trust. Loans now also match on origination date, note rate and underwritten NCF to the dollar. Unique loans fell from 19,368 to 15,196. See decision 0011.
+2. **Pari passu matching.** Each trust holding a note in a portfolio loan can list a different first property, so matching on the first property's ZIP code missed them. The same loan was counted once per trust. Loans now also match on origination date, note rate and underwritten NCF to the dollar. Unique loans fell from 19,368 to 16,059. See decision 0011.
+
+A code review then found that matching on trust and asset number alone chained unrelated loans together, because some trusts reuse an asset number for a different loan in a later filing. That key now also needs the same note rate. Both checks above were re-run after this fix with the same results.
 
 A third rule came from the same review: an implied whole-loan amount below 98% of the notes the trusts hold is treated as a bad input, and the note sum is used. See decision 0009.
 
-After the fixes, the all-types series shows the pandemic gap (24 loans in the window ending June 2020), the rise in rates through 2022 to a peak near 7.2% in late 2023, and no negative spreads.
+After the fixes, the all-types series shows the pandemic gap (25 loans in the window ending June 2020), the rise in rates through 2022 to a peak of 7.40% in the window ending October 2023, and no negative spreads.

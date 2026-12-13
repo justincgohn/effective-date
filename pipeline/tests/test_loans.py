@@ -168,3 +168,14 @@ def test_implied_within_rounding_of_notes_kept():
     out = loans.enrich(loan(note_rate=5.0, note_amount_sum=10_100_000.0), CURVE)
     assert out["whole_amount"] == pytest.approx(10_000_000.0)
     assert out["ltv_basis"] == "implied"
+
+
+def test_implied_exactly_at_floor_kept():
+    out = loans.enrich(loan(note_rate=5.0, note_amount_sum=10_000_000.0 / 0.98 - 1), CURVE)
+    assert out["ltv_basis"] == "implied"
+
+
+def test_floor_skipped_when_note_sum_missing_or_zero():
+    for notes in (None, 0.0):
+        out = loans.enrich(loan(note_rate=5.0, note_amount_sum=notes), CURVE)
+        assert out["ltv_basis"] == "implied"

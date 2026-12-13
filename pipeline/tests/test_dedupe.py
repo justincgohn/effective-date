@@ -233,3 +233,56 @@ def test_ncf_key_ignores_maturity():
     loans = [loan("T1"), loan("T2", asset="3", maturity_date="2037-07-01")]
     props = [prop("T1", ncf_sec=2_000_000.0), prop("T2", asset="3", zip="10001", ncf_sec=2_000_000.0)]
     assert len(dedupe.unique_loans(loans, props)) == 1
+
+
+def test_reused_asset_number_with_different_rate_not_joined():
+    # A trust reused asset number 15 for a different loan in a later filing.
+    loans = [loan("T1", filed="2026-01-10", asset="15"),
+             loan("T1", filed="2026-04-10", asset="15", note_rate=3.67,
+                  origination_date="2024-05-05")]
+    props = [prop("T1", filed="2026-01-10", asset="15"),
+             prop("T1", filed="2026-04-10", asset="15", zip="10167")]
+    assert len(dedupe.unique_loans(loans, props)) == 2
+
+
+def test_asset_key_joins_corrected_origination_date():
+    # A later filing corrects the origination date; rate and number match.
+    loans = [loan("T1", filed="2026-01-10"),
+             loan("T1", filed="2026-02-10", origination_date="2025-06-20")]
+    props = [prop("T1", filed="2026-01-10"), prop("T1", filed="2026-02-10")]
+    assert len(dedupe.unique_loans(loans, props)) == 1
+
+
+def test_keys_chain_across_rows():
+    # A and B share loan_key; B and C share ncf_key; so A, B and C are one loan.
+    loans = [loan("T1", amount=10e6), loan("T2", asset="2", amount=20e6),
+             loan("T3", asset="3", amount=30e6)]
+    props = [prop("T1", ncf_sec=None),
+             prop("T2", asset="2", ncf_sec=1_500_000.0),
+             prop("T3", asset="3", zip="60601", ncf_sec=1_500_000.0)]
+    out = dedupe.unique_loans(loans, props)
+    assert len(out) == 1
+    assert out[0]["note_amount_sum"] == 60e6
+
+
+def test_note_and_its_parts_in_one_trust_counted_once():
+    # Trust lists the note "4" and its parts "4A2B" and "4A2D".
+    loans = [loan("T1", asset="4", amount=41e6),
+             loan("T1", asset="4A2B", amount=36e6),
+             loan("T1", asset="4A2D", amount=5e6),
+             loan("T2", asset="2", amount=80e6)]
+    props = [prop("T1", asset="4", ncf_sec=2e6), prop("T1", asset="4A2B", ncf_sec=2e6),
+             prop("T1", asset="4A2D", ncf_sec=2e6), prop("T2", asset="2", ncf_sec=2e6)]
+    out = dedupe.unique_loans(loans, props)
+    assert len(out) == 1
+    assert out[0]["note_amount_sum"] == 121e6
+
+
+def test_ncf_key_none_for_missing_or_nonpositive_ncf():
+    for ncf in (None, 0.0, -5.0):
+        assert dedupe.ncf_key(loan(), prop(ncf_sec=ncf)) is None
+
+
+def test_asset_key_none_without_asset_number():
+    assert dedupe.asset_key(loan(asset=None)) is None
+    assert dedupe.asset_key(loan(asset="")) is None

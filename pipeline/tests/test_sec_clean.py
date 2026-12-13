@@ -112,6 +112,16 @@ def test_zero_or_negative_note_rate_is_missing():
 
 
 def test_implausible_note_rate_is_missing():
-    # Between the two scales (0.25% to 0.0025 decimal) no reading is plausible.
+    # 0.004 reads as 0.4%, below the 0.5% floor. 40 is above the 25% cap.
     assert clean.clean_loan(loan(note_rate=0.004))["note_rate"] is None
     assert clean.clean_loan(loan(note_rate=40.0))["note_rate"] is None
+
+
+def test_note_rate_boundaries_and_idempotence():
+    cases = {0.0025: None, 0.25: None, 0.5: 0.5, 25.0: 25.0, 25.01: None,
+             0.005: 0.5, 0.0005: 5.0, 0.05: 5.0, None: None}
+    for raw, want in cases.items():
+        got = clean.clean_loan(loan(note_rate=raw))["note_rate"]
+        assert got == (want if want is None else pytest.approx(want)), raw
+        if got is not None:
+            assert clean.clean_loan(loan(note_rate=got))["note_rate"] == pytest.approx(got)
