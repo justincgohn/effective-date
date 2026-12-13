@@ -155,3 +155,16 @@ def test_untyped_loan_counts_in_all():
     rows = enriched("2026-03", 2) + enriched("2026-03", 1, slug=None)
     out = loans.aggregate(rows, ["2026-03"])
     assert out["types"]["all"]["2026-03"]["month"]["n"] == 3
+
+
+def test_implied_below_notes_falls_back_to_notes():
+    # A whole loan is never smaller than the notes the trusts hold.
+    out = loans.enrich(loan(note_rate=5.0, note_amount_sum=12_000_000.0), CURVE)
+    assert out["whole_amount"] == 12_000_000.0
+    assert out["ltv_basis"] == "notes"
+
+
+def test_implied_within_rounding_of_notes_kept():
+    out = loans.enrich(loan(note_rate=5.0, note_amount_sum=10_100_000.0), CURVE)
+    assert out["whole_amount"] == pytest.approx(10_000_000.0)
+    assert out["ltv_basis"] == "implied"

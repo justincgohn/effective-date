@@ -14,6 +14,8 @@ Imply the amount from underwritten net cash flow (NCF), debt service coverage ra
 - Amortizing loans: `amount = NCF / (DSCR x 12 x factor)`, where `factor = r / (1 - (1 + r)^-n)`, `r` is the note rate divided by 12, and `n` is the amortization in months.
 - Fallback when an input is missing: the sum of the note amounts in the pari passu group.
 
+- Floor (added 2026-12-13): when the implied amount is below 98% of the note sum, use the note sum. A whole loan cannot be smaller than the notes the trusts hold, so a lower figure means a stale NCF or DSCR.
+
 Each loan carries a flag, `ltv_basis`, set to `implied` or `notes`.
 
 ## Consequences

@@ -99,3 +99,19 @@ def test_clean_does_not_mutate_input():
     row = prop(occ_sec=95.0)
     clean.clean_property(row)
     assert row["occ_sec"] == 95.0
+
+
+def test_note_rate_written_as_hundredths_of_decimal_scaled():
+    # Some filers write 3.456% as 0.0003456 (accession 0001539497-21-000896).
+    assert clean.clean_loan(loan(note_rate=0.0003456))["note_rate"] == pytest.approx(3.456)
+
+
+def test_zero_or_negative_note_rate_is_missing():
+    assert clean.clean_loan(loan(note_rate=0.0))["note_rate"] is None
+    assert clean.clean_loan(loan(note_rate=-1.0))["note_rate"] is None
+
+
+def test_implausible_note_rate_is_missing():
+    # Between the two scales (0.25% to 0.0025 decimal) no reading is plausible.
+    assert clean.clean_loan(loan(note_rate=0.004))["note_rate"] is None
+    assert clean.clean_loan(loan(note_rate=40.0))["note_rate"] is None

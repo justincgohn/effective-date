@@ -33,6 +33,22 @@ def _nonzero(value):
     return value if value else None
 
 
+# Filers write the note rate three ways: 3.456 (percent), 0.03456 (decimal)
+# and 0.0003456 (decimal over 100). The scales do not overlap for any rate
+# from MIN_RATE to MAX_RATE percent; anything outside that range is dropped.
+MIN_RATE, MAX_RATE = 0.5, 25.0
+
+
+def _note_rate(value):
+    if value is None or value <= 0:
+        return None
+    if value < 0.0025:
+        value = round(value * 10000, 6)
+    elif value < 0.25:
+        value = round(value * 100, 6)
+    return value if MIN_RATE <= value <= MAX_RATE else None
+
+
 def _occupancy(value):
     if value is None or value <= 0 or value > 100:
         return None
@@ -44,10 +60,7 @@ def clean_loan(row: dict) -> dict | None:
     if row.get("origination_date") is None:
         return None
     row["original_amount"] = _positive(row.get("original_amount"))
-    rate = row.get("note_rate")
-    if rate is not None and rate < 0.25:
-        rate = round(rate * 100, 6)
-    row["note_rate"] = rate
+    row["note_rate"] = _note_rate(row.get("note_rate"))
     row["excluded"] = row.get("defeased_code") in DEFEASED_CODES or is_terminated(
         row.get("liquidation_code")
     )

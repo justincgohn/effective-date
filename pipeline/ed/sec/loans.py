@@ -88,8 +88,21 @@ def _total(own: dict | None, subs: list[dict], props: list[dict], key: str) -> f
     return _sum(props, key)
 
 
+# An implied amount below this share of the notes held is a bad input
+# (a stale NCF or DSCR); the whole loan cannot be smaller than its notes.
+FLOOR = 0.98
+
+
 def _whole_amount(loan: dict, own: dict | None) -> tuple[float | None, str]:
     """Decision 0009: implied from NCF, DSCR, rate and amortization."""
+    notes = loan.get("note_amount_sum")
+    implied = _implied(loan, own)
+    if implied is None or (notes and implied < FLOOR * notes):
+        return notes, "notes"
+    return implied, "implied"
+
+
+def _implied(loan: dict, own: dict | None) -> float | None:
     ncf = (own or {}).get("ncf_sec")
     dscr = _dscr((own or {}).get("dscr_ncf_sec"))
     rate = loan.get("note_rate")
@@ -97,14 +110,14 @@ def _whole_amount(loan: dict, own: dict | None) -> tuple[float | None, str]:
         annual = rate / 100
         io = _is_io(loan)
         if io is None:
-            return loan.get("note_amount_sum"), "notes"
+            return None
         if io:
-            return ncf / (dscr * annual), "implied"
+            return ncf / (dscr * annual)
         r = annual / 12
         n = loan["amort_months"]
         factor = r / (1 - (1 + r) ** -n)
-        return ncf / (dscr * 12 * factor), "implied"
-    return loan.get("note_amount_sum"), "notes"
+        return ncf / (dscr * 12 * factor)
+    return None
 
 
 def enrich(loan: dict, curve_series: dict) -> dict:

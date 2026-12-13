@@ -34,6 +34,24 @@ def loan_key(loan: dict, first_prop: dict | None) -> tuple | None:
     return None if any(part is None for part in key) else key
 
 
+def ncf_key(loan: dict, first_prop: dict | None) -> tuple | None:
+    """(origination, rate, NCF) or None when any part is missing.
+
+    A portfolio loan's trusts can each list a different first property, so
+    the ZIP key misses them; the loan's underwritten NCF at securitization
+    is the same in every trust's filing. Maturity is left out because some
+    filers report the fully extended date and others the initial one.
+    """
+    ncf = (first_prop or {}).get("ncf_sec")
+    rate = loan.get("note_rate")
+    key = (
+        loan.get("origination_date"),
+        None if rate is None else round(rate, 4),
+        round(ncf) if ncf and ncf > 0 else None,
+    )
+    return None if any(part is None for part in key) else ("ncf",) + key
+
+
 def _first_props(props: list[dict]) -> dict:
     """Lowest prop_seq row for each (trust, filed, asset_number)."""
     first: dict = {}
@@ -55,10 +73,30 @@ def unique_loans(loans: list[dict], props: list[dict]) -> list[UniqueLoan]:
     by_filing: dict = defaultdict(list)
     for row in props:
         by_filing[_filing_id(row)].append(row)
+    # Rows join one loan when they share any key (union-find).
+    parent = list(range(len(loans)))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    owner: dict = {}
+    for i, row in enumerate(loans):
+        fp = first.get(_filing_id(row))
+        # A trust's asset number names one loan in every filing it makes.
+        same_asset = ("asset", row["trust"], row["asset_number"])
+        for key in (loan_key(row, fp), ncf_key(row, fp), same_asset):
+            if key is None:
+                continue
+            if key in owner:
+                parent[find(i)] = find(owner[key])
+            else:
+                owner[key] = i
     groups: dict = defaultdict(list)
-    for row in loans:
-        key = loan_key(row, first.get(_filing_id(row)))
-        groups[key if key is not None else ("unique", row["trust"], row["asset_number"])].append(row)
+    for i, row in enumerate(loans):
+        groups[find(i)].append(row)
 
     out = []
     for rows in groups.values():

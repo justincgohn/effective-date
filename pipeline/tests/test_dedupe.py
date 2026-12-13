@@ -200,3 +200,36 @@ def test_unique_loan_carries_earliest_filing_props_sorted():
 
 def test_unique_loan_without_props_gets_empty_list():
     assert dedupe.unique_loans([loan()], [])[0]["props"] == []
+
+
+def test_portfolio_loan_with_different_first_property_collapses_on_ncf():
+    # Each trust lists a different first property of one portfolio loan,
+    # but the loan's underwritten NCF is the same in every filing.
+    loans = [loan("T1", amount=65e6), loan("T2", asset="4", amount=50e6),
+             loan("T3", asset="9", amount=80e6)]
+    props = [prop("T1", ncf_sec=98_400_000.0),
+             prop("T2", asset="4", zip="10001", ncf_sec=98_400_000.0),
+             prop("T3", asset="9", zip="60601", ncf_sec=98_400_000.4)]
+    out = dedupe.unique_loans(loans, props)
+    assert len(out) == 1
+    assert out[0]["note_amount_sum"] == 195e6
+    assert out[0]["trusts"] == 3
+
+
+def test_same_terms_different_ncf_and_zip_not_collapsed():
+    loans = [loan("T1"), loan("T2")]
+    props = [prop("T1", ncf_sec=1_000_000.0), prop("T2", zip="77381", ncf_sec=1_250_000.0)]
+    assert len(dedupe.unique_loans(loans, props)) == 2
+
+
+def test_ncf_key_needs_matching_terms():
+    loans = [loan("T1"), loan("T2", note_rate=6.0)]
+    props = [prop("T1", ncf_sec=1_000_000.0), prop("T2", zip="77381", ncf_sec=1_000_000.0)]
+    assert len(dedupe.unique_loans(loans, props)) == 2
+
+
+def test_ncf_key_ignores_maturity():
+    # One filer reports the extended maturity, another the initial one.
+    loans = [loan("T1"), loan("T2", asset="3", maturity_date="2037-07-01")]
+    props = [prop("T1", ncf_sec=2_000_000.0), prop("T2", asset="3", zip="10001", ncf_sec=2_000_000.0)]
+    assert len(dedupe.unique_loans(loans, props)) == 1
