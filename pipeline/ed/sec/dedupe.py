@@ -1,0 +1,132 @@
+"""Collapse loans and property statements that appear in more than one filing.
+
+A pari passu loan is split into notes held by several trusts, and every trust
+repeats it in each filing. Rows come from the store, so each carries `trust`
+(CIK) and `filed` (ISO date). Nothing here drops excluded rows; the caller
+filters on `excluded` first.
+
+A key with any field missing is never collapsed. Such a row stays its own
+unique loan or statement.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from collections import defaultdict
+
+UniqueLoan = dict
+Statement = dict
+
+
+def _filing_id(row: dict) -> tuple:
+    return (row["trust"], row["filed"], row["asset_number"])
+
+
+def loan_key(loan: dict, first_prop: dict | None) -> tuple | None:
+    """(origination, rate, maturity, zip) or None when any part is missing."""
+    rate = loan.get("note_rate")
+    key = (
+        loan.get("origination_date"),
+        None if rate is None else round(rate, 4),
+        loan.get("maturity_date"),
+        (first_prop or {}).get("zip"),
+    )
+    return None if any(part is None for part in key) else key
+
+
+def _first_props(props: list[dict]) -> dict:
+    """Lowest prop_seq row for each (trust, filed, asset_number)."""
+    first: dict = {}
+    for row in props:
+        ident = _filing_id(row)
+        if ident not in first or row.get("prop_seq", 1) < first[ident].get("prop_seq", 1):
+            first[ident] = row
+    return first
+
+
+def unique_loans(loans: list[dict], props: list[dict]) -> list[UniqueLoan]:
+    """One record per real loan, however many trusts and filings repeat it.
+
+    `note_amount_sum` adds the original amount once per trust (its earliest
+    filing). `securitized` is the earliest filing date. Loan and first
+    property values (`first_prop`) come from the earliest filing.
+    """
+    first = _first_props(props)
+    groups: dict = defaultdict(list)
+    for row in loans:
+        key = loan_key(row, first.get(_filing_id(row)))
+        groups[key if key is not None else ("unique", _filing_id(row))].append(row)
+
+    out = []
+    for rows in groups.values():
+        rows = sorted(rows, key=lambda r: (r["filed"], r["trust"], r["asset_number"]))
+        earliest = rows[0]
+        per_trust: dict = {}
+        for row in rows:
+            per_trust.setdefault(row["trust"], row)
+        amounts = [r["original_amount"] for r in per_trust.values()
+                   if r.get("original_amount") is not None]
+        unique = dict(earliest)
+        unique["note_amount_sum"] = sum(amounts) if amounts else None
+        unique["trusts"] = len(per_trust)
+        unique["securitized"] = dt.date.fromisoformat(earliest["filed"])
+        unique["first_prop"] = first.get(_filing_id(earliest))
+        out.append(unique)
+    return out
+
+
+def _statement_key(prop: dict, origination: str | None) -> tuple | None:
+    key = (
+        origination,
+        prop.get("zip"),
+        prop.get("type_code"),
+        prop.get("sqft") or prop.get("units"),
+        prop.get("year_built"),
+        prop.get("fin_end"),
+    )
+    return None if any(part is None for part in key) else key
+
+
+def _has_financials(prop: dict) -> bool:
+    return any(prop.get(k) is not None
+               for k in ("value_sec", "noi_sec", "revenue_recent"))
+
+
+def statements(props: list[dict], loans: list[dict] | None = None) -> list[Statement]:
+    """One record per property and financial year-end.
+
+    `loans` supplies each property's origination date (matched on trust,
+    filing and asset number); a property row's own `origination_date` is the
+    fallback. Portfolio rule, per loan in a filing: if any sub-property
+    (prop_seq 2 or more) has financials, use those and drop prop_seq 1.
+    Otherwise keep prop_seq 1 and set `portfolio_total` when the loan has
+    sub-properties at all. Every record carries `portfolio_total`.
+    """
+    origination = {_filing_id(r): r.get("origination_date") for r in loans or []}
+    by_loan: dict = defaultdict(list)
+    for row in props:
+        by_loan[_filing_id(row)].append(row)
+
+    chosen = []
+    for ident, rows in by_loan.items():
+        subs = [r for r in rows if r.get("prop_seq", 1) >= 2]
+        if any(_has_financials(r) for r in subs):
+            chosen += [(ident, r, False) for r in subs]
+        else:
+            chosen += [(ident, r, bool(subs)) for r in rows
+                       if r.get("prop_seq", 1) == min(x.get("prop_seq", 1) for x in rows)]
+
+    seen: dict = {}
+    out = []
+    for ident, row, total in sorted(chosen, key=lambda c: (c[1]["filed"], c[1]["trust"])):
+        orig = origination.get(ident) or row.get("origination_date")
+        key = _statement_key(row, orig)
+        if key is not None:
+            if key in seen:
+                continue
+            seen[key] = True
+        record = dict(row)
+        record["origination_date"] = orig
+        record["portfolio_total"] = total
+        out.append(record)
+    return out
