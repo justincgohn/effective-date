@@ -130,3 +130,28 @@ def test_weighted_rate_uses_whole_amount():
     assert stats["rate_w"] == pytest.approx(5.0)
     assert stats["rate_med"] == pytest.approx(6.0)
     assert stats["amount"] == pytest.approx(40.0)
+
+
+def test_seq1_single_property_is_summed_with_subs():
+    # prop_seq 1 is one real property, not a total: value and type use all.
+    props = [
+        {"prop_seq": 1, "type_code": "RT", "value_sec": 10_000_000.0,
+         "noi_sec": 700_000.0, "ncf_sec": 1_000_000.0, "dscr_ncf_sec": 2.0},
+        {"prop_seq": 2, "type_code": "IN", "value_sec": 15_000_000.0, "noi_sec": 900_000.0},
+    ]
+    out = loans.enrich(loan(note_rate=5.0, props=props), CURVE)
+    assert out["type_slug"] == "industrial"
+    assert out["ltv"] == pytest.approx(10_000_000.0 / 25_000_000.0)
+    assert out["debt_yield"] == pytest.approx(0.16)
+
+
+def test_missing_amortization_falls_back_to_notes():
+    out = loans.enrich(loan(amort_months=None, io_months=0, io_flag=None), CURVE)
+    assert out["ltv_basis"] == "notes"
+    assert out["io"] is None
+
+
+def test_untyped_loan_counts_in_all():
+    rows = enriched("2026-03", 2) + enriched("2026-03", 1, slug=None)
+    out = loans.aggregate(rows, ["2026-03"])
+    assert out["types"]["all"]["2026-03"]["month"]["n"] == 3

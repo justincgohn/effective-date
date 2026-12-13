@@ -40,12 +40,19 @@ def _interpolate(curve: dict[float, float], years: float) -> float | None:
     return None
 
 
-def _is_io(loan: dict) -> bool:
-    """Full-term interest only: no amortization, or IO for the whole term."""
-    amort = loan.get("amort_months") or 0
+def _is_io(loan: dict) -> bool | None:
+    """Full-term interest only: amortization 0, or IO for the whole term.
+
+    None when amortization is not reported.
+    """
+    amort = loan.get("amort_months")
     term = loan.get("original_term_months")
     io = loan.get("io_months") or 0
-    return amort <= 0 or (term is not None and io >= term)
+    if term is not None and io >= term:
+        return True
+    if amort is None:
+        return None
+    return amort <= 0
 
 
 def _dscr(value: float | None) -> float | None:
@@ -66,6 +73,21 @@ def _collateral(props: list[dict]) -> tuple[dict | None, list[dict]]:
     return own, subs
 
 
+def _is_total(own: dict | None, subs: list[dict]) -> bool:
+    """prop_seq 1 holds the portfolio total when its value covers the subs."""
+    if own is None or not subs or own.get("value_sec") is None:
+        return False
+    return own["value_sec"] >= (_sum(subs, "value_sec") or 0)
+
+
+def _total(own: dict | None, subs: list[dict], props: list[dict], key: str) -> float | None:
+    if subs and _is_total(own, subs) or not subs:
+        if own is not None and own.get(key) is not None:
+            return own[key]
+        return _sum(subs, key)
+    return _sum(props, key)
+
+
 def _whole_amount(loan: dict, own: dict | None) -> tuple[float | None, str]:
     """Decision 0009: implied from NCF, DSCR, rate and amortization."""
     ncf = (own or {}).get("ncf_sec")
@@ -73,7 +95,10 @@ def _whole_amount(loan: dict, own: dict | None) -> tuple[float | None, str]:
     rate = loan.get("note_rate")
     if ncf and ncf > 0 and dscr and rate and rate > 0:
         annual = rate / 100
-        if _is_io(loan):
+        io = _is_io(loan)
+        if io is None:
+            return loan.get("note_amount_sum"), "notes"
+        if io:
             return ncf / (dscr * annual), "implied"
         r = annual / 12
         n = loan["amort_months"]
@@ -88,7 +113,8 @@ def enrich(loan: dict, curve_series: dict) -> dict:
     props = loan.get("props") or []
     own, subs = _collateral(props)
 
-    valued = [p for p in subs if p.get("value_sec")] or [p for p in props if p.get("value_sec")]
+    pool = subs if _is_total(own, subs) else props
+    valued = [p for p in pool if p.get("value_sec")]
     largest = max(valued, key=lambda p: p["value_sec"]) if valued else (own or (props[0] if props else {}))
     out["type_slug"] = config.TYPE_MAP.get(largest.get("type_code"))
 
@@ -105,10 +131,10 @@ def enrich(loan: dict, curve_series: dict) -> dict:
     out["whole_amount"] = whole
     out["ltv_basis"] = basis
 
-    # Collateral totals: the loan's own block when it carries the figure,
-    # otherwise the sum of its sub-properties.
-    value = (own or {}).get("value_sec") or _sum(subs, "value_sec")
-    noi = (own or {}).get("noi_sec") or _sum(subs, "noi_sec")
+    # Collateral totals: prop_seq 1 when it is the portfolio total (or the
+    # only property), otherwise the sum of every property.
+    value = _total(own, subs, props, "value_sec")
+    noi = _total(own, subs, props, "noi_sec")
     ltv = whole / value if whole and value else None
     dy = noi / whole if whole and noi is not None else None
     if (ltv is not None and ltv > MAX_LTV) or (dy is not None and dy > MAX_DEBT_YIELD):
@@ -128,14 +154,19 @@ def _weighted(rows: list[dict], key: str) -> float | None:
     pairs = [(r[key], r["whole_amount"]) for r in rows
              if r.get(key) is not None and r.get("whole_amount")]
     total = sum(w for _, w in pairs)
-    return sum(v * w for v, w in pairs) / total if total else None
+    if total:
+        return sum(v * w for v, w in pairs) / total
+    # No loan carries an amount: fall back to the plain mean.
+    values = [r[key] for r in rows if r.get(key) is not None]
+    return sum(values) / len(values) if values else None
 
 
 def stats(rows: list[dict]) -> dict:
     """Stats for a set of enriched loans; every field but n is None when empty."""
     if not rows:
         return {k: (0 if k == "n" else None) for k in STATS_KEYS}
-    amortizing = [r for r in rows if not r.get("io")]
+    amortizing = [r for r in rows if r.get("io") is False]
+    known_io = [r for r in rows if r.get("io") is not None]
     return {
         "n": len(rows),
         "amount": _sum(rows, "whole_amount"),
@@ -146,7 +177,7 @@ def stats(rows: list[dict]) -> dict:
         "dscr_ncf_med": _median([r["dscr_ncf"] for r in rows if r.get("dscr_ncf") is not None]),
         "ltv_w": _weighted(rows, "ltv"),
         "debt_yield_med": _median([r["debt_yield"] for r in rows if r.get("debt_yield") is not None]),
-        "io_share": sum(1 for r in rows if r.get("io")) / len(rows),
+        "io_share": (sum(1 for r in known_io if r["io"]) / len(known_io)) if known_io else None,
         "amort_med_months": _median([r["amort_months"] for r in amortizing if r.get("amort_months")]),
         "term_med_months": _median([r["original_term_months"] for r in rows
                                     if r.get("original_term_months")]),
@@ -172,7 +203,7 @@ def aggregate(enriched: list[dict], months: list[str]) -> dict:
     """
     by_month: dict[str, list[dict]] = {}
     for row in enriched:
-        if row.get("origination_date") and row.get("type_slug"):
+        if row.get("origination_date"):
             by_month.setdefault(row["origination_date"][:7], []).append(row)
 
     slugs = ["all"] + sorted(set(config.TYPE_MAP.values()))
@@ -182,7 +213,7 @@ def aggregate(enriched: list[dict], months: list[str]) -> dict:
         month_rows = by_month.get(month, [])
         for slug in slugs:
             pick = (lambda rs: rs) if slug == "all" else (
-                lambda rs, s=slug: [r for r in rs if r["type_slug"] == s])
+                lambda rs, s=slug: [r for r in rs if r.get("type_slug") == s])
             types[slug][month] = {"window": stats(pick(window_rows)),
                                   "month": stats(pick(month_rows))}
     return {"months": list(months), "types": types}
