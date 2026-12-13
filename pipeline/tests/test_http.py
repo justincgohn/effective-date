@@ -3,6 +3,8 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
+import urllib.error
+
 import pytest
 
 from ed import config, http
@@ -22,6 +24,10 @@ def _make_server(state):
         def do_GET(self):
             state.user_agents.append(self.headers.get("User-Agent"))
             state.arrivals.append(time.monotonic())
+            if self.path == "/missing":
+                self.send_response(404)
+                self.end_headers()
+                return
             if self.path == "/flaky" and state.flaky_failures_left > 0:
                 state.flaky_failures_left -= 1
                 self.send_response(503)
@@ -89,3 +95,33 @@ def test_type_map_other_codes():
     assert config.TYPE_MAP["ZZ"] == "other"
     assert config.TYPE_MAP["98"] == "other"
     assert "" not in config.TYPE_MAP
+
+
+def test_404_not_retried(server_state):
+    with pytest.raises(urllib.error.HTTPError) as info:
+        http.fetch(server_state.base + "/missing")
+    assert info.value.code == 404
+    assert len(server_state.user_agents) == 1
+
+
+def test_retry_exhaustion(server_state):
+    server_state.flaky_failures_left = 1000
+    with pytest.raises(urllib.error.HTTPError) as info:
+        http.fetch(server_state.base + "/flaky")
+    assert info.value.code == 503
+    assert len(server_state.user_agents) == 4
+
+
+def test_corrupt_cache_refetches(server_state):
+    url = server_state.base + "/ok"
+    payloads = [
+        b"not gzip at all",
+        gzip.compress(b"hello filing")[:-6],  # truncated gzip
+    ]
+    for payload in payloads:
+        cached = config.CACHE_DIR / "raw" / "sample" / "corrupt.txt"
+        cached.parent.mkdir(parents=True, exist_ok=True)
+        cached.write_bytes(payload)
+        before = len(server_state.user_agents)
+        assert http.fetch(url, cache_key="sample/corrupt.txt") == b"hello filing"
+        assert len(server_state.user_agents) == before + 1
