@@ -94,3 +94,39 @@ def test_portfolio_rule_and_missing_size():
     assert any(r["per_unit"] is None and r["size_band"] is None for r in out)
     nosub = expenses.rows([loan([total, prop(prop_seq=2, opex_sec=None)])], [])
     assert [round(r["ratio"], 4) for r in nosub] == [0.3333]
+
+
+def test_malformed_dates_dropped():
+    ss = [stmt(fin_end="2023-13-45"), stmt(fin_start="garbage"), stmt()]
+    assert len(expenses.rows([], ss)) == 1
+
+
+def test_implausible_year_built_is_none():
+    for y in (0, -5, 1799):
+        r = expenses.rows([loan([prop(year_built=y)])], [])[0]
+        assert r["built_band"] is None
+    assert expenses.rows([loan([prop(year_built=1800)])], [])[0]["built_band"] == "before 1980"
+
+
+def test_other_and_unmapped_types_dropped():
+    ps = [prop(type_code="HC"), prop(type_code="ZZ"), prop(type_code="QQ"), prop(type_code=None)]
+    assert expenses.rows([loan(ps[:1]), loan(ps[1:2]), loan(ps[2:3]), loan(ps[3:])], []) == []
+
+
+def test_excluded_sub_property_skipped_before_portfolio_choice():
+    total = prop(prop_seq=1, revenue_sec=9e6, opex_sec=3e6)
+    sub = prop(prop_seq=2, excluded=True, opex_sec=500_000.0)
+    out = expenses.rows([loan([total, sub])], [])
+    assert [round(r["ratio"], 4) for r in out] == [0.3333]
+
+
+def test_columnar_rounding():
+    r = expenses.rows([loan([prop(revenue_sec=3.0, opex_sec=1.0, sqft=7)])], [])
+    c = expenses.columnar(r)["columns"]
+    assert c["ratio"] == [0.3333]
+    assert c["per_unit"] == [0.14]
+
+
+def test_lodging_without_units_has_no_per_unit():
+    r = expenses.rows([loan([prop(type_code="LO", sqft=None, units=None)])], [])[0]
+    assert r["per_unit"] is None and r["size_band"] is None

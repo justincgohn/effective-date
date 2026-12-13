@@ -184,3 +184,19 @@ def test_shuffled_input_same_output():
         random.Random(seed).shuffle(b)
         assert dedupe.unique_loans(a, b) == base_l
         assert dedupe.statements(b, a) == base_s
+
+
+def test_unique_loan_carries_earliest_filing_props_sorted():
+    loans = [loan("T1", filed="2026-01-10"), loan("T1", filed="2026-02-10")]
+    props = [prop("T1", filed="2026-01-10", seq=2), prop("T1", filed="2026-01-10", seq=1),
+             prop("T1", filed="2026-02-10", seq=1),
+             prop("T1", filed="2026-01-10", asset="9", seq=1)]
+    out = dedupe.unique_loans(loans, props)
+    assert len(out) == 1
+    got = out[0]["props"]
+    assert [p["prop_seq"] for p in got] == [1, 2]
+    assert all(p["filed"] == "2026-01-10" and p["asset_number"] == "1" for p in got)
+
+
+def test_unique_loan_without_props_gets_empty_list():
+    assert dedupe.unique_loans([loan()], [])[0]["props"] == []

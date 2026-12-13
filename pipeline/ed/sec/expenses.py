@@ -36,13 +36,16 @@ def _row(p, basis, year, revenue, opex):
         size, key = p.get("units"), "units"
     if not size or size <= 0:
         size = None
+    built = p.get("year_built")
+    if built is not None and built < 1800:
+        built = None
     state = p.get("state")
     return {
         "type": slug,
         "region": config.REGION_OF_STATE.get(state),
         "state": state,
         "size_band": _band(config.SIZE_BANDS[key], size),
-        "built_band": _band(config.BUILT_BANDS, p.get("year_built")),
+        "built_band": _band(config.BUILT_BANDS, built),
         "basis": basis,
         "year": year,
         "ratio": ratio,
@@ -77,7 +80,11 @@ def rows(unique_loans, statements):
     for s in statements:
         if s.get("excluded") or not s.get("fin_start") or not s.get("fin_end"):
             continue
-        if not 11.5 <= _months(s["fin_start"], s["fin_end"]) <= 12.5:
+        try:
+            months = _months(s["fin_start"], s["fin_end"])
+        except (ValueError, TypeError):
+            continue
+        if not 11.5 <= months <= 12.5:
             continue
         year = int(s["fin_end"][:4])
         r = _row(s, "A", year, s.get("revenue_recent"), s.get("opex_recent"))

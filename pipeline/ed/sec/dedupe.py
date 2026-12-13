@@ -52,6 +52,9 @@ def unique_loans(loans: list[dict], props: list[dict]) -> list[UniqueLoan]:
     property values (`first_prop`) come from the earliest filing.
     """
     first = _first_props(props)
+    by_filing: dict = defaultdict(list)
+    for row in props:
+        by_filing[_filing_id(row)].append(row)
     groups: dict = defaultdict(list)
     for row in loans:
         key = loan_key(row, first.get(_filing_id(row)))
@@ -72,6 +75,8 @@ def unique_loans(loans: list[dict], props: list[dict]) -> list[UniqueLoan]:
         unique["trusts"] = len(per_trust)
         unique["securitized"] = dt.date.fromisoformat(earliest["filed"])
         unique["first_prop"] = first.get(_filing_id(earliest))
+        unique["props"] = sorted(by_filing.get(_filing_id(earliest), []),
+                                 key=lambda r: r.get("prop_seq", 1))
         out.append(unique)
     return out
 
