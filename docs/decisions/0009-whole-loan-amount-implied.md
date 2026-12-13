@@ -1,0 +1,23 @@
+# 0009. Whole-loan amount implied from DSCR
+
+Date: 2026-12-12
+
+## Context
+
+A loan split into notes across trusts appears in each trust's filing with only that trust's note amount. LTV and debt yield need the whole-loan amount. No single filing gives it.
+
+## Decision
+
+Imply the amount from underwritten net cash flow (NCF), debt service coverage ratio (DSCR), note rate and amortization.
+
+- Interest-only loans: `amount = NCF / (DSCR x rate)`.
+- Amortizing loans: `amount = NCF / (DSCR x 12 x factor)`, where `factor = r / (1 - (1 + r)^-n)`, `r` is the note rate divided by 12, and `n` is the amortization in months.
+- Fallback when an input is missing: the sum of the note amounts in the pari passu group.
+
+Each loan carries a flag, `ltv_basis`, set to `implied` or `notes`.
+
+## Consequences
+
+- LTV and debt yield cover whole loans, not single notes.
+- Implied amounts inherit any error in the reported DSCR.
+- The flag lets a reader or a test separate the two bases.
