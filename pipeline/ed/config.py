@@ -21,6 +21,8 @@ TYPE_MAP: dict[str, str] = {
     "MH": "manufactured-housing",
     "HC": "other",
     "CH": "other",
+    "ZZ": "other",
+    "98": "other",
 }
 
 # Each band: (label, low inclusive, high inclusive or None for open-ended).

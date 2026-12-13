@@ -83,3 +83,9 @@ def test_min_interval_spacing(server_state):
     http.fetch(server_state.base + "/ok", min_interval=0.2)
     gap = server_state.arrivals[1] - server_state.arrivals[0]
     assert gap >= 0.2
+
+
+def test_type_map_other_codes():
+    assert config.TYPE_MAP["ZZ"] == "other"
+    assert config.TYPE_MAP["98"] == "other"
+    assert "" not in config.TYPE_MAP
