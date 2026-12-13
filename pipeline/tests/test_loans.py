@@ -1,0 +1,132 @@
+import pytest
+
+from ed.sec import loans
+
+def _s(value):
+    return {"dates": ["2026-03-02"], "values": [value]}
+
+
+CURVE = {"ust_1y": _s(4.30), "ust_5y": _s(4.00), "ust_7y": _s(4.20), "ust_10y": _s(4.40)}
+
+
+def loan(**kw):
+    base = {
+        "origination_date": "2026-03-02",
+        "note_rate": 6.50,
+        "original_term_months": 72,
+        "amort_months": 0,
+        "io_months": 72,
+        "io_flag": True,
+        "note_amount_sum": 8_000_000.0,
+        "props": [
+            {"prop_seq": 1, "type_code": "OF", "value_sec": 20_000_000.0,
+             "noi_sec": 1_100_000.0, "ncf_sec": 1_000_000.0, "dscr_ncf_sec": 2.0},
+        ],
+    }
+    base.update(kw)
+    return base
+
+
+def test_spread_interpolates_between_5_and_7_years():
+    # 6 years sits halfway between 4.00 and 4.20, so 4.10; 6.50 - 4.10 = 240 bp.
+    assert loans.enrich(loan(), CURVE)["spread_bp"] == pytest.approx(240.0)
+
+
+def test_spread_uses_prior_business_day():
+    out = loans.enrich(loan(origination_date="2026-03-04"), CURVE)
+    assert out["spread_bp"] == pytest.approx(240.0)
+
+
+def test_spread_none_without_curve():
+    assert loans.enrich(loan(), {})["spread_bp"] is None
+
+
+def test_whole_amount_io():
+    out = loans.enrich(loan(note_rate=5.0), CURVE)
+    assert out["whole_amount"] == pytest.approx(10_000_000.0)
+    assert out["ltv_basis"] == "implied"
+
+
+def test_whole_amount_amortizing():
+    # Hand computed: r = 0.005, n = 360, factor = r / (1 - 1.005^-360)
+    # = 0.0059955052515; amount = 1,000,000 / (1.25 x 12 x factor).
+    props = [{"prop_seq": 1, "type_code": "MF", "value_sec": 15_000_000.0,
+              "noi_sec": 1_050_000.0, "ncf_sec": 1_000_000.0, "dscr_ncf_sec": 1.25}]
+    out = loans.enrich(loan(note_rate=6.0, amort_months=360, io_months=0,
+                            io_flag=False, original_term_months=120, props=props), CURVE)
+    assert out["whole_amount"] == pytest.approx(11_119_440.96, rel=1e-9)
+
+
+def test_whole_amount_falls_back_to_notes():
+    props = [dict(loan()["props"][0], dscr_ncf_sec=None)]
+    out = loans.enrich(loan(props=props), CURVE)
+    assert out["whole_amount"] == 8_000_000.0
+    assert out["ltv_basis"] == "notes"
+
+
+def test_ltv_and_debt_yield():
+    out = loans.enrich(loan(note_rate=5.0), CURVE)
+    assert out["ltv"] == pytest.approx(0.5)
+    assert out["debt_yield"] == pytest.approx(0.11)
+
+
+def test_type_is_largest_property_and_portfolio_total_not_double_counted():
+    props = [
+        {"prop_seq": 1, "type_code": "RT", "value_sec": 30_000_000.0,
+         "noi_sec": 2_000_000.0, "ncf_sec": 1_000_000.0, "dscr_ncf_sec": 2.0},
+        {"prop_seq": 2, "type_code": "RT", "value_sec": 10_000_000.0},
+        {"prop_seq": 3, "type_code": "IN", "value_sec": 20_000_000.0},
+    ]
+    out = loans.enrich(loan(note_rate=5.0, props=props), CURVE)
+    assert out["type_slug"] == "industrial"
+    # prop_seq 1 holds the portfolio total; it is used, not added to the subs.
+    assert out["ltv"] == pytest.approx(10_000_000.0 / 30_000_000.0)
+
+
+def test_outliers_kept_for_rate_but_not_ltv():
+    props = [dict(loan()["props"][0], value_sec=1_000_000.0)]
+    out = loans.enrich(loan(note_rate=5.0, props=props), CURVE)
+    assert out["ltv"] is None and out["debt_yield"] is None
+    assert out["spread_bp"] is not None
+
+
+def enriched(month, n, rate=6.0, slug="office", amount=10_000_000.0):
+    return [
+        {"origination_date": f"{month}-15", "type_slug": slug, "note_rate": rate,
+         "spread_bp": 200.0, "whole_amount": amount, "ltv": 0.6, "debt_yield": 0.1,
+         "dscr_ncf": 1.5, "io": False, "amort_months": 360,
+         "original_term_months": 120}
+        for _ in range(n)
+    ]
+
+
+def test_window_is_trailing_three_months():
+    rows = (enriched("2026-01", 2) + enriched("2026-02", 3)
+            + enriched("2026-03", 4) + enriched("2025-12", 5))
+    out = loans.aggregate(rows, ["2026-03"])
+    cell = out["types"]["office"]["2026-03"]
+    assert cell["month"]["n"] == 4
+    assert cell["window"]["n"] == 9
+
+
+def test_window_with_no_loans():
+    out = loans.aggregate(enriched("2026-03", 3), ["2026-03"])
+    cell = out["types"]["manufactured-housing"]["2026-03"]
+    for stats in (cell["window"], cell["month"]):
+        assert stats["n"] == 0
+        assert all(v is None for k, v in stats.items() if k != "n")
+
+
+def test_all_type_includes_other():
+    rows = enriched("2026-03", 2) + enriched("2026-03", 3, slug="other")
+    out = loans.aggregate(rows, ["2026-03"])
+    assert out["types"]["all"]["2026-03"]["month"]["n"] == 5
+    assert out["types"]["other"]["2026-03"]["month"]["n"] == 3
+
+
+def test_weighted_rate_uses_whole_amount():
+    rows = enriched("2026-03", 1, rate=4.0, amount=30.0) + enriched("2026-03", 1, rate=8.0, amount=10.0)
+    stats = loans.aggregate(rows, ["2026-03"])["types"]["all"]["2026-03"]["month"]
+    assert stats["rate_w"] == pytest.approx(5.0)
+    assert stats["rate_med"] == pytest.approx(6.0)
+    assert stats["amount"] == pytest.approx(40.0)
