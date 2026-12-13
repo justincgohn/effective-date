@@ -1,0 +1,85 @@
+import gzip
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+import pytest
+
+from ed import config, http
+
+UA = "CRE-data-research-script research@example.org"
+
+
+class _State:
+    def __init__(self):
+        self.user_agents = []
+        self.arrivals = []
+        self.flaky_failures_left = 0
+
+
+def _make_server(state):
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            state.user_agents.append(self.headers.get("User-Agent"))
+            state.arrivals.append(time.monotonic())
+            if self.path == "/flaky" and state.flaky_failures_left > 0:
+                state.flaky_failures_left -= 1
+                self.send_response(503)
+                self.end_headers()
+                return
+            body = b"hello filing"
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return server
+
+
+@pytest.fixture
+def server_state(tmp_path, monkeypatch):
+    state = _State()
+    server = _make_server(state)
+    monkeypatch.setattr(config, "CACHE_DIR", tmp_path / "cache")
+    monkeypatch.setattr(http, "BACKOFF_BASE", 0.01)
+    base = f"http://127.0.0.1:{server.server_address[1]}"
+    state.base = base
+    yield state
+    server.shutdown()
+    server.server_close()
+
+
+def test_sends_user_agent(server_state):
+    assert config.USER_AGENT == UA
+    http.fetch(server_state.base + "/ok")
+    assert server_state.user_agents == [UA]
+
+
+def test_cache_hit_skips_network(server_state):
+    url = server_state.base + "/ok"
+    first = http.fetch(url, cache_key="sample/ok.txt")
+    second = http.fetch(url, cache_key="sample/ok.txt")
+    assert first == second == b"hello filing"
+    assert len(server_state.user_agents) == 1
+    cached = config.CACHE_DIR / "raw" / "sample" / "ok.txt"
+    assert gzip.decompress(cached.read_bytes()) == b"hello filing"
+
+
+def test_retries_then_succeeds_on_503(server_state):
+    server_state.flaky_failures_left = 2
+    body = http.fetch(server_state.base + "/flaky")
+    assert body == b"hello filing"
+    assert len(server_state.user_agents) == 3
+
+
+def test_min_interval_spacing(server_state):
+    http.fetch(server_state.base + "/ok", min_interval=0.2)
+    http.fetch(server_state.base + "/ok", min_interval=0.2)
+    gap = server_state.arrivals[1] - server_state.arrivals[0]
+    assert gap >= 0.2
