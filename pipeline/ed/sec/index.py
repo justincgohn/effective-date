@@ -77,8 +77,15 @@ def abs_ee_filings(
                 continue  # quarter index not published yet
             raise
         filings.extend(parse_form_idx(body.decode("latin-1")))
-    # A filing with co-registrants appears once per CIK. Keep the first.
-    unique = {f.accession: f for f in reversed(filings)}
+    # A filing with co-registrants (trust plus depositor) appears once per
+    # CIK. Keep the trust: it is registered at issuance, so its CIK is the
+    # largest. Rows sort by company name, so "first listed" is often the
+    # depositor.
+    unique: dict[str, Filing] = {}
+    for f in filings:
+        kept = unique.get(f.accession)
+        if kept is None or int(f.cik) > int(kept.cik):
+            unique[f.accession] = f
     return sorted(unique.values(), key=lambda f: (f.filed, f.accession))
 
 
