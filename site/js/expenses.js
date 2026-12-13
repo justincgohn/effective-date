@@ -179,7 +179,7 @@ function renderRatio(sel, values, q, cmp) {
     $("ratio-title").textContent = `The subject’s expense ratio of ${ratio} falls ${standing(cmp.ratioPct, cmp.ratioPlace, values.length)}`;
     $("ratio-dek").textContent = `${dek} The slate blue diamond is the subject.`;
   } else {
-    $("ratio-title").textContent = `The middle half of properties spent ${format.pct(q[0], 1)} to ${format.pct(q[2], 1)} of revenue on operating expenses`;
+    $("ratio-title").textContent = `The middle half of ${typeNoun(sel.type)}properties ${whereText(sel)} spent ${format.pct(q[0], 1)} to ${format.pct(q[2], 1)} of revenue on operating expenses, ${yearsText(sel.end)}`;
     $("ratio-dek").textContent = dek;
   }
   const subjectWords = cmp ? ` The subject is at ${format.pct(cmp.subject.ratio, 1)}, ${compare.placeWords(cmp.ratioPct, cmp.ratioPlace)}.` : "";
@@ -226,7 +226,7 @@ function renderPerUnit(sel, rows, cmp) {
     $("unit-title").textContent = `The subject’s expenses of ${amount} fall ${standing(cmp.perUnitPct, cmp.perUnitPlace, values.length)}`;
     $("unit-dek").textContent = `${dek} The slate blue diamond is the subject.`;
   } else {
-    $("unit-title").textContent = `The median property spent ${strip.formatValue(unit, q[1])} ${per} on operating expenses`;
+    $("unit-title").textContent = `The median ${typeNoun(type)}property ${cmp ? "in the comparison set" : whereText(sel)} spent ${strip.formatValue(unit, q[1])} ${per} on operating expenses, ${yearsText(sel.end)}`;
     $("unit-dek").textContent = cmp && subjectValue === null
       ? `${dek} Enter the subject’s size to mark it here.`
       : dek;
@@ -288,7 +288,7 @@ function renderRegions(sel, subject) {
   const lo = visible[0];
   const hi = visible[visible.length - 1];
   $("regions-title").textContent = visible.length >= 2
-    ? `Median expense ratios ran from ${format.pct(lo.q[1], 1)} in the ${lo.label} to ${format.pct(hi.q[1], 1)} in the ${hi.label}`
+    ? `Median ${typeNoun(sel.type)}expense ratios ran from ${format.pct(lo.q[1], 1)} in the ${lo.label} to ${format.pct(hi.q[1], 1)} in the ${hi.label}, ${yearsText(sel.end)}`
     : "Expense ratio by region";
   const size = sel.size ? `, ${state.sizeLabel(sel.type, sel.size)}` : "";
   // Rows with no state, or a state outside the four regions, count nationwide only.
