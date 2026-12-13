@@ -1,0 +1,95 @@
+/* Effective Date: print and Save as PDF.
+   Letter paper, 0.6 in margins, always light. Nav and controls are hidden.
+   Source lines, the citation and the byline stay. */
+
+@page {
+  size: letter;
+  margin: 0.6in;
+}
+
+:root {
+  --paper: #ffffff;
+  --ink: #1b1a17;
+  --ink-muted: #5e5a52;
+  --ink-faint: #8a8478;
+  --rule: #d9d1c2;
+  --accent: #9c2f1f;
+  --compare: #2f5d7c;
+  color-scheme: light;
+}
+
+html,
+body {
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 10.5pt;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.page {
+  max-width: none;
+  padding: 0;
+}
+
+.skip-link,
+.site-nav,
+.controls,
+.no-print,
+button,
+select,
+input {
+  display: none !important;
+}
+
+.masthead {
+  padding-top: 0;
+}
+
+.masthead-inner {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.wordmark {
+  font-size: 24pt;
+}
+
+.masthead .dek {
+  font-size: 11pt;
+  max-width: none;
+}
+
+main {
+  padding: 14pt 0 0;
+}
+
+.exhibit,
+.data-table tr,
+.source-line {
+  break-inside: avoid;
+}
+
+.exhibit-title,
+h2,
+h3 {
+  break-after: avoid;
+}
+
+.exhibit {
+  margin-bottom: 18pt;
+}
+
+a {
+  text-decoration: none;
+}
+
+/* Spell out the byline link so the printed page says where it came from. */
+.byline a::after {
+  content: " (justingohn.com)";
+  font-weight: 400;
+}
+
+.site-footer {
+  padding-bottom: 0;
+  break-inside: avoid;
+}
