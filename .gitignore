@@ -4,3 +4,10 @@ __pycache__/
 .DS_Store
 site/data/v/.*.tmp/
 .superpowers/
+
+# Build notes, kept on this Mac only
+CLAUDE.md
+spec.md
+docs/plans/
+docs/specs/
+.superpowers/
